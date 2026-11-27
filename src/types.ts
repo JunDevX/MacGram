@@ -6,11 +6,12 @@ export type TelegramTheme = {
 };
 
 export type ProxyConfig = {
-  type: 'socks5';
+  type: 'socks5' | 'mtproxy';
   host: string;
   port: number;
   username?: string;
   password?: string;
+  secret?: string;
 };
 
 export type Settings = {

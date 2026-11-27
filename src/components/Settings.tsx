@@ -27,6 +27,8 @@ export function Settings({ settings, profile, onSave, onLogout, onClose, onCheck
   const [port, setPort] = useState(String(settings.proxy?.port ?? 1080));
   const [username, setUsername] = useState(settings.proxy?.username ?? '');
   const [password, setPassword] = useState(settings.proxy?.password ?? '');
+  const [kind, setKind] = useState<ProxyConfig['type']>(settings.proxy?.type ?? 'socks5');
+  const [secret, setSecret] = useState(settings.proxy?.secret ?? '');
   const [themeLink, setThemeLink] = useState('');
   const [themeError, setThemeError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
@@ -50,11 +52,12 @@ export function Settings({ settings, profile, onSave, onLogout, onClose, onCheck
       return;
     }
     const config: ProxyConfig = {
-      type: 'socks5',
+      type: kind,
       host: host.trim(),
       port: portNumber,
       username: username.trim() || undefined,
       password: password || undefined,
+      secret: kind === 'mtproxy' ? secret.trim() || undefined : undefined,
     };
     await onSave({ proxy: config });
     onToast('Прокси сохранён, переподключаемся');
@@ -66,6 +69,7 @@ export function Settings({ settings, profile, onSave, onLogout, onClose, onCheck
     setPort('1080');
     setUsername('');
     setPassword('');
+    setSecret('');
     onToast('Прокси отключён');
   };
 
@@ -169,12 +173,22 @@ export function Settings({ settings, profile, onSave, onLogout, onClose, onCheck
           <div className="settings-card">
             <div className="settings-row split">
               <div>
-                <b>Прокси SOCKS5</b>
-                <small>Подключение к Telegram через SOCKS5-сервер</small>
+                <b>Прокси</b>
+                <small>Подключение к Telegram через SOCKS5 или MTProxy</small>
               </div>
               <span className={`state-dot${settings.proxy ? ' on' : ''}`}>
                 {settings.proxy ? 'включён' : 'выключен'}
               </span>
+            </div>
+
+            <div className="field-row">
+              <label className="field grow">
+                <span>Тип</span>
+                <select value={kind} onChange={(event) => setKind(event.target.value as ProxyConfig['type'])}>
+                  <option value="socks5">SOCKS5</option>
+                  <option value="mtproxy">MTProxy</option>
+                </select>
+              </label>
             </div>
 
             <div className="field-row">
@@ -219,6 +233,18 @@ export function Settings({ settings, profile, onSave, onLogout, onClose, onCheck
               </label>
             </div>
 
+            {kind === 'mtproxy' && (
+              <label className="field">
+                <span>Секрет MTProxy</span>
+                <input
+                  value={secret}
+                  onChange={(event) => setSecret(event.target.value)}
+                  placeholder="hex-строка из ключа прокси"
+                  spellCheck={false}
+                />
+              </label>
+            )}
+
             <div className="settings-actions">
               <button className="pill-btn primary" onClick={saveProxy}>
                 Сохранить прокси
@@ -231,7 +257,7 @@ export function Settings({ settings, profile, onSave, onLogout, onClose, onCheck
             </div>
 
             <p className="hint">
-              MTProxy в текущей NIGHTLY не поддерживается: библиотека grammers работает с SOCKS5.
+              MTProxy работает через локальный мост: клиент шифрует трафик обфусцированным ключом и направляет его в прокси.
             </p>
           </div>
         </div>

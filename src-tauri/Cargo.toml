@@ -1,6 +1,6 @@
-[package]
+﻿[package]
 name = "macgram"
-version = "0.0.2"
+version = "0.0.3"
 description = "Telegram client with macOS aesthetics"
 authors = ["JunDevX"]
 license = "MIT"
@@ -14,11 +14,15 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["protocol-asset"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tokio = { version = "1", features = ["sync", "time", "macros", "rt-multi-thread", "fs", "io-util"] }
+tokio = { version = "1", features = ["sync", "time", "macros", "rt-multi-thread", "fs", "io-util", "net", "rt"] }
 grammers-client = { version = "0.12.0", features = ["proxy"] }
 grammers-mtsender = { version = "0.12.0", features = ["proxy"] }
 grammers-session = { version = "0.12.0" }
 grammers-tl-types = "0.12.0"
+grammers-mtproto = "0.12.0"
+aes = "0.8"
+sha2 = "0.10"
+getrandom = "0.4"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
 futures-util = "0.3"
 open = "5"
@@ -28,3 +32,5 @@ codegen-units = 1
 lto = "thin"
 opt-level = "s"
 strip = true
+
+

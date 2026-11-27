@@ -156,17 +156,28 @@ async fn ensure_connected(app: &AppHandle, state: &TgState) -> Result<Client, St
     params.system_lang_code = "ru".to_string();
     if let Some(proxy) = &settings.proxy {
         if !proxy.host.trim().is_empty() {
-            let auth = match (proxy.username.as_deref(), proxy.password.as_deref()) {
-                (Some(user), Some(pass)) if !user.is_empty() => {
-                    format!("{}:{}@", encode_userinfo(user), encode_userinfo(pass))
-                }
-                _ => String::new(),
-            };
-            params.proxy_url = Some(format!(
-                "socks5://{auth}{}:{}",
-                proxy.host.trim(),
-                proxy.port
-            ));
+            if proxy.kind == "mtproxy" {
+                let secret = proxy.secret.clone().unwrap_or_default();
+                let local = crate::mtproxy::start(proxy.host.trim(), proxy.port, &secret).await?;
+                params.proxy_url = Some(format!("socks5://127.0.0.1:{local}"));
+                params.transport = Box::new(
+                    || -> Box<dyn grammers_mtproto::transport::Transport + Send> {
+                        Box::new(crate::mtproxy::MtProxyTransport::new())
+                    },
+                );
+            } else {
+                let auth = match (proxy.username.as_deref(), proxy.password.as_deref()) {
+                    (Some(user), Some(pass)) if !user.is_empty() => {
+                        format!("{}:{}@", encode_userinfo(user), encode_userinfo(pass))
+                    }
+                    _ => String::new(),
+                };
+                params.proxy_url = Some(format!(
+                    "socks5://{auth}{}:{}",
+                    proxy.host.trim(),
+                    proxy.port
+                ));
+            }
         }
     }
 
