@@ -153,6 +153,6 @@ src-tauri/               Rust
 
 ## Лицензия
 
-MIT — см. [LICENSE](LICENSE).
+GPL 3.0 — см. [LICENSE](LICENSE).
 
 Проект не связан с Telegram Messenger LLP. «Telegram» — товарный знак своего правообладателя.
