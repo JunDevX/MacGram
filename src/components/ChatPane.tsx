@@ -14,7 +14,10 @@ type ChatProps = {
 
 function MediaView({ peerId, message }: { peerId: string; message: MessageItem }) {
   const media = message.media as MediaInfo;
-  const inline = media.kind === 'photo' || (media.kind === 'sticker' && Boolean(media.mime?.startsWith('image/')));
+  const inline =
+    media.kind === 'photo' ||
+    (media.kind === 'sticker' &&
+      (Boolean(media.mime?.startsWith('image/')) || Boolean(media.name?.toLowerCase().endsWith('.webp'))));
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 

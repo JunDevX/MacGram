@@ -29,6 +29,7 @@ export function Settings({ settings, profile, onSave, onLogout, onClose, onCheck
   const [password, setPassword] = useState(settings.proxy?.password ?? '');
   const [kind, setKind] = useState<ProxyConfig['type']>(settings.proxy?.type ?? 'socks5');
   const [secret, setSecret] = useState(settings.proxy?.secret ?? '');
+  const [proxyLink, setProxyLink] = useState('');
   const [themeLink, setThemeLink] = useState('');
   const [themeError, setThemeError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
@@ -43,6 +44,27 @@ export function Settings({ settings, profile, onSave, onLogout, onClose, onCheck
     await onSave({ telegramTheme: parsed });
     setThemeLink('');
     onToast(`Тема «${parsed.name}» применена`);
+  };
+
+  const importProxyLink = () => {
+    const value = proxyLink.trim();
+    if (!value.startsWith('tg://proxy?')) {
+      onToast('Ссылка должна начинаться с tg://proxy?');
+      return;
+    }
+    const params = new URLSearchParams(value.slice('tg://proxy?'.length));
+    const server = params.get('server')?.trim() ?? '';
+    const portValue = Number(params.get('port') ?? '');
+    const secretValue = (params.get('secret') ?? '').trim().replace(/^(dd|ee)/i, '');
+    if (!server || !Number.isFinite(portValue) || portValue < 1 || portValue > 65535 || !secretValue) {
+      onToast('В ссылке нет server, port или secret');
+      return;
+    }
+    setKind(secretValue ? 'mtproxy' : 'socks5');
+    setHost(server);
+    setPort(String(portValue));
+    setSecret(secretValue);
+    onToast('Данные прокси подставлены — нажмите «Сохранить прокси»');
   };
 
   const saveProxy = async () => {
@@ -244,6 +266,21 @@ export function Settings({ settings, profile, onSave, onLogout, onClose, onCheck
                 />
               </label>
             )}
+
+            <div className="field-row">
+              <label className="field grow">
+                <span>Ссылка на прокси</span>
+                <input
+                  value={proxyLink}
+                  onChange={(event) => setProxyLink(event.target.value)}
+                  placeholder="tg://proxy?server=...&port=...&secret=..."
+                  spellCheck={false}
+                />
+              </label>
+              <button className="pill-btn soft" onClick={importProxyLink}>
+                Подставить
+              </button>
+            </div>
 
             <div className="settings-actions">
               <button className="pill-btn primary" onClick={saveProxy}>
