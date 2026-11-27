@@ -1,4 +1,4 @@
-﻿use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize};
 
 pub const APP_BUILD: &str = "NIGHTLY 0.0.3";
 pub const REPO_URL: &str = "https://github.com/JunDevX/MacGram";
@@ -136,4 +136,3 @@ pub struct OpenResult {
     pub ok: bool,
     pub error: Option<String>,
 }
-

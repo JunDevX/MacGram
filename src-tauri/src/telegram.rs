@@ -438,9 +438,10 @@ pub async fn list_chats(
             break;
         }
         let peer = dialog.peer().clone();
-        let Some(peer_id) = peer.id().bot_api_dialog_id() else {
+        let peer_id = peer.id().bare_id_unchecked();
+        if refs.contains_key(&peer_id) {
             continue;
-        };
+        }
         let (unread, pinned) = match &dialog.raw {
             tl::enums::Dialog::Dialog(raw) => (raw.unread_count, raw.pinned),
             _ => (0, false),
@@ -805,11 +806,7 @@ fn message_to_item(message: &Message) -> MessageItem {
     } else {
         message.sender().map(peer_title).unwrap_or_default()
     };
-    let peer_id = message
-        .peer_id()
-        .bot_api_dialog_id()
-        .map(|id| id.to_string())
-        .unwrap_or_default();
+    let peer_id = message.peer_id().bare_id_unchecked().to_string();
 
     MessageItem {
         id: message.id(),
