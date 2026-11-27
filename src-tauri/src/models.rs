@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-pub const APP_BUILD: &str = "NIGHTLY 0.0.3";
+pub const APP_BUILD: &str = "NIGHTLY 0.0.4";
 pub const REPO_URL: &str = "https://github.com/JunDevX/MacGram";
 pub const REPO_API: &str = "https://api.github.com/repos/JunDevX/MacGram/releases?per_page=10";
 pub const DEFAULT_API_ID: i32 = 33030481;
