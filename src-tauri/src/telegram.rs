@@ -268,11 +268,16 @@ pub async fn login(
     api_id: i32,
     api_hash: String,
 ) -> Result<AuthState, String> {
-    {
+    let credentials_changed = {
         let mut settings = state.settings.lock().await;
+        let changed = settings.api_id != api_id || settings.api_hash != api_hash;
         settings.api_id = api_id;
         settings.api_hash = api_hash.clone();
         save_settings(&app, &settings)?;
+        changed
+    };
+    if credentials_changed {
+        reset_connection(&state).await;
     }
 
     let client = ensure_connected(&app, &state).await?;

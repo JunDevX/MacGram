@@ -1,10 +1,10 @@
 use serde::{Deserialize, Serialize};
 
-pub const APP_BUILD: &str = "NIGHTLY-0.0.1";
+pub const APP_BUILD: &str = "NIGHTLY 0.0.2";
 pub const REPO_URL: &str = "https://github.com/JunDevX/MacGram";
 pub const REPO_API: &str = "https://api.github.com/repos/JunDevX/MacGram/releases?per_page=10";
-pub const DEFAULT_API_ID: i32 = 2040;
-pub const DEFAULT_API_HASH: &str = "b18441a1ff607e10a989891a5462e627";
+pub const DEFAULT_API_ID: i32 = 33030481;
+pub const DEFAULT_API_HASH: &str = "e14eea25fa78e5e2f5b46b2cab19d634";
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]

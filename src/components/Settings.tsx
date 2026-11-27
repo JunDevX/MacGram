@@ -268,7 +268,7 @@ export function Settings({ settings, profile, onSave, onLogout, onClose, onCheck
           <button className="pill-btn danger wide" onClick={onLogout}>
             <Icon name="logout" size={15} /> Выйти из аккаунта
           </button>
-          <p className="settings-footer">build: {APP_BUILD} · NIGHTLY · MIT License</p>
+          <p className="settings-footer">build: {APP_BUILD}</p>
         </div>
       </div>
     </section>

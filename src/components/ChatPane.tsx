@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatItem, MediaInfo, MessageItem } from '../types';
 import { api, formatDay, formatSize, formatTime } from '../api';
+import { APP_BUILD } from '../constants';
 import { Avatar } from './Avatar';
 import { Icon } from './Icons';
 
@@ -264,7 +265,7 @@ export function ChatPane({ chat, messages, loading, onSend }: ChatProps) {
           </div>
           <h1>MacGram</h1>
           <p>Выберите чат слева, чтобы начать общение</p>
-          <small>Telegram-клиент в стиле macOS · build: NIGHTLY-0.0.1</small>
+          <small>Telegram-клиент в стиле macOS · build: {APP_BUILD}</small>
         </div>
       </section>
     );

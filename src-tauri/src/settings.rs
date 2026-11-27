@@ -3,7 +3,10 @@ use std::path::PathBuf;
 
 use tauri::{AppHandle, Manager};
 
-use crate::models::Settings;
+use crate::models::{Settings, DEFAULT_API_HASH, DEFAULT_API_ID};
+
+const LEGACY_API_ID: i32 = 2040;
+const LEGACY_API_HASH: &str = "b18441a1ff607e10a989891a5462e627";
 
 pub fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app
@@ -26,7 +29,15 @@ pub fn load_settings(app: &AppHandle) -> Settings {
         Err(_) => return Settings::default(),
     };
     match fs::read_to_string(path) {
-        Ok(raw) => serde_json::from_str(&raw).unwrap_or_default(),
+        Ok(raw) => {
+            let mut settings: Settings = serde_json::from_str(&raw).unwrap_or_default();
+            if settings.api_id == LEGACY_API_ID && settings.api_hash == LEGACY_API_HASH {
+                settings.api_id = DEFAULT_API_ID;
+                settings.api_hash = DEFAULT_API_HASH.to_string();
+                let _ = save_settings(app, &settings);
+            }
+            settings
+        }
         Err(_) => Settings::default(),
     }
 }

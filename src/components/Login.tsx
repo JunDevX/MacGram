@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { AuthState, Settings } from '../types';
-import { APP_BUILD, REPO_URL } from '../constants';
+import { APP_BUILD, DEFAULT_API_HASH, DEFAULT_API_ID, REPO_URL } from '../constants';
 import { api } from '../api';
 import { Icon } from './Icons';
 
@@ -18,8 +18,8 @@ export function Login({ state, settings, onLogin, onCode, onPassword, onOpenSett
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [advanced, setAdvanced] = useState(false);
-  const [apiId, setApiId] = useState(String(settings?.apiId ?? 2040));
-  const [apiHash, setApiHash] = useState(settings?.apiHash ?? '');
+  const [apiId, setApiId] = useState(String(settings?.apiId || DEFAULT_API_ID));
+  const [apiHash, setApiHash] = useState(settings?.apiHash || DEFAULT_API_HASH);
 
   const busy = state.status === 'loading';
 
@@ -40,7 +40,7 @@ export function Login({ state, settings, onLogin, onCode, onPassword, onOpenSett
             className="login-form"
             onSubmit={(event) => {
               event.preventDefault();
-              onLogin(phone, Number(apiId) || 2040, apiHash);
+              onLogin(phone, Number(apiId) || DEFAULT_API_ID, apiHash || DEFAULT_API_HASH);
             }}
           >
             <label className="field">
