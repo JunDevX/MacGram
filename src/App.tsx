@@ -8,6 +8,7 @@ import { Sidebar } from './components/Sidebar';
 import { ChatPane } from './components/ChatPane';
 import { Login } from './components/Login';
 import { Settings } from './components/Settings';
+import { ProfilePanel } from './components/ProfilePanel';
 
 function Splash() {
   return (
@@ -29,6 +30,7 @@ export default function App() {
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [systemDark, setSystemDark] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [updateDismissed, setUpdateDismissed] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -304,10 +306,12 @@ export default function App() {
               downloading={downloading}
               onSelect={openChat}
               onSettings={() => setSettingsOpen(true)}
+              onProfile={() => setProfileOpen(true)}
               onInstall={installUpdate}
               onDismissUpdate={() => setUpdateDismissed(true)}
             />
             <ChatPane chat={activeChat} messages={messages} loading={loadingMessages} onSend={sendMessage} />
+            {profileOpen && <ProfilePanel profile={auth.profile} onClose={() => setProfileOpen(false)} />}
           </div>
         ) : auth.status === 'loading' ? (
           <Splash />

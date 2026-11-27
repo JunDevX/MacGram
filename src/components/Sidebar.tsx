@@ -14,6 +14,7 @@ type Props = {
   downloading: boolean;
   onSelect: (id: string) => void;
   onSettings: () => void;
+  onProfile: () => void;
   onInstall: () => void;
   onDismissUpdate: () => void;
 };
@@ -27,6 +28,7 @@ export function Sidebar({
   downloading,
   onSelect,
   onSettings,
+  onProfile,
   onInstall,
   onDismissUpdate,
 }: Props) {
@@ -98,16 +100,18 @@ export function Sidebar({
         {!filtered.length && <div className="chat-empty">Ничего не найдено</div>}
       </div>
 
-      <footer className="sidebar-footer">
-        <button className="profile-chip" onClick={onSettings}>
-          <Avatar peerId={profile?.id ?? 'me'} title={profile?.name ?? 'Профиль'} size={32} premium={profile?.premium} />
-          <span className="profile-text">
-            <b>{profile?.name ?? 'Профиль'}</b>
-            <small>{profile?.premium ? 'Telegram Premium' : profile?.username ? `@${profile.username}` : 'Настройки'}</small>
-          </span>
+      <footer className="sidebar-footer glass-nav">
+        <button className="glass-nav-btn active" onClick={() => undefined} aria-label="Чаты">
+          <Icon name="chat" size={18} />
+          <span>Чаты</span>
         </button>
-        <button className="round-btn ghost" onClick={onSettings} aria-label="Настройки">
-          <Icon name="sliders" size={16} />
+        <button className="glass-nav-btn" onClick={onSettings} aria-label="Настройки">
+          <Icon name="sliders" size={18} />
+          <span>Настройки</span>
+        </button>
+        <button className="glass-nav-btn" onClick={onProfile} aria-label="Профиль">
+          <Avatar peerId={profile?.id ?? 'me'} title={profile?.name ?? 'Профиль'} size={22} premium={profile?.premium} />
+          <span>Профиль</span>
         </button>
       </footer>
     </aside>

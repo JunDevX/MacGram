@@ -31,6 +31,7 @@ const PATHS: Record<string, string> = {
   palette: 'M12 3a9 9 0 1 0 0 18c1.4 0 2-.9 2-1.8 0-1.6-1.5-1.9-1.5-3 0-.9.7-1.6 1.7-1.6H16a5 5 0 0 0 5-5C21 5.5 17 3 12 3ZM7.5 11h.01M10 7.5h.01M14 7.5h.01',
   info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5M12 8h.01',
   more: 'M6 12h.01M12 12h.01M18 12h.01',
+  chat: 'M4 5h16v11H9l-5 4V5Z',
 };
 
 type IconProps = {
