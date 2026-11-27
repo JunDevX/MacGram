@@ -50,7 +50,12 @@ fn window_minimize(window: tauri::Window) {
 
 #[tauri::command]
 fn window_toggle_maximize(window: tauri::Window) {
-    let _ = window.toggle_maximize();
+    let maximized = window.is_maximized().unwrap_or(false);
+    let _ = if maximized {
+        window.unmaximize()
+    } else {
+        window.maximize()
+    };
 }
 
 #[tauri::command]

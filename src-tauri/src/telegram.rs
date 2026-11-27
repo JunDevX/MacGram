@@ -17,7 +17,7 @@ use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 
 use crate::models::*;
-use crate::settings::{data_dir, media_dir, save_settings};
+use crate::store::{data_dir, load_settings, media_dir, save_settings};
 
 #[derive(Default)]
 pub struct Inner {
