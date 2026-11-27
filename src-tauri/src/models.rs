@@ -1,0 +1,137 @@
+use serde::{Deserialize, Serialize};
+
+pub const APP_BUILD: &str = "NIGHTLY-0.0.1";
+pub const REPO_URL: &str = "https://github.com/JunDevX/MacGram";
+pub const REPO_API: &str = "https://api.github.com/repos/JunDevX/MacGram/releases?per_page=10";
+pub const DEFAULT_API_ID: i32 = 2040;
+pub const DEFAULT_API_HASH: &str = "b18441a1ff607e10a989891a5462e627";
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    pub version: String,
+    pub build: String,
+    pub platform: String,
+}
+
+#[derive(Serialize, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Profile {
+    pub id: String,
+    pub name: String,
+    pub username: Option<String>,
+    pub phone: Option<String>,
+    pub premium: bool,
+}
+
+#[derive(Serialize, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthState {
+    pub status: String,
+    pub profile: Option<Profile>,
+    pub error: Option<String>,
+    pub hint: Option<String>,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatItem {
+    pub id: String,
+    pub title: String,
+    pub preview: String,
+    pub date: i64,
+    pub unread: i32,
+    pub pinned: bool,
+    pub muted: bool,
+    pub kind: String,
+    pub premium: bool,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaInfo {
+    pub kind: String,
+    pub mime: Option<String>,
+    pub name: Option<String>,
+    pub size: Option<u64>,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MessageItem {
+    pub id: i32,
+    pub peer_id: String,
+    pub text: String,
+    pub date: i64,
+    pub out: bool,
+    pub sender_name: String,
+    pub media: Option<MediaInfo>,
+    pub service: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct ProxyConfig {
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub host: String,
+    pub port: u16,
+    pub username: Option<String>,
+    pub password: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct Settings {
+    pub theme_mode: String,
+    pub telegram_theme: Option<serde_json::Value>,
+    pub proxy: Option<ProxyConfig>,
+    pub api_id: i32,
+    pub api_hash: String,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            theme_mode: "system".to_string(),
+            telegram_theme: None,
+            proxy: None,
+            api_id: DEFAULT_API_ID,
+            api_hash: DEFAULT_API_HASH.to_string(),
+        }
+    }
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateInfo {
+    pub available: bool,
+    pub version: Option<String>,
+    pub name: Option<String>,
+    pub notes: Option<String>,
+    pub html_url: Option<String>,
+    pub published_at: Option<String>,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateProgress {
+    pub received: u64,
+    pub total: u64,
+    pub percent: u32,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallResult {
+    pub status: String,
+    pub path: Option<String>,
+    pub error: Option<String>,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenResult {
+    pub ok: bool,
+    pub error: Option<String>,
+}

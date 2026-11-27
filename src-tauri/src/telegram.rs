@@ -1,0 +1,912 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Duration;
+
+use grammers_client::client::{LoginToken, PasswordToken};
+use grammers_client::media::Media;
+use grammers_client::message::Message;
+use grammers_client::peer::{Peer, User};
+use grammers_client::update::Update;
+use grammers_client::{Client, SignInError};
+use grammers_mtsender::{ConnectionParams, SenderPool, UpdatesConfiguration};
+use grammers_session::storages::SqliteSession;
+use grammers_session::types::PeerRef;
+use grammers_tl_types as tl;
+use tauri::{AppHandle, Emitter, State};
+use tokio::sync::Mutex;
+use tokio::task::JoinHandle;
+
+use crate::models::*;
+use crate::settings::{data_dir, media_dir, save_settings};
+
+#[derive(Default)]
+pub struct Inner {
+    client: Option<Client>,
+    session: Option<Arc<SqliteSession>>,
+    updates_task: Option<JoinHandle<()>>,
+    login_token: Option<LoginToken>,
+    password_token: Option<PasswordToken>,
+    phone: String,
+    profile: Option<Profile>,
+    error: Option<String>,
+}
+
+pub struct TgState {
+    pub inner: Mutex<Inner>,
+    pub settings: Mutex<Settings>,
+    pub peers: Mutex<HashMap<i64, PeerRef>>,
+    pub contacts: Mutex<HashMap<i64, Peer>>,
+    pub connect_lock: Mutex<()>,
+}
+
+impl TgState {
+    pub fn new(settings: Settings) -> Self {
+        Self {
+            inner: Mutex::new(Inner::default()),
+            settings: Mutex::new(settings),
+            peers: Mutex::new(HashMap::new()),
+            contacts: Mutex::new(HashMap::new()),
+            connect_lock: Mutex::new(()),
+        }
+    }
+}
+
+fn friendly(text: String) -> String {
+    if text.contains("FLOOD_WAIT_") {
+        "Слишком много попыток. Подождите немного и повторите.".to_string()
+    } else if text.contains("PHONE_NUMBER_INVALID") {
+        "Неверный номер телефона".to_string()
+    } else if text.contains("PHONE_CODE_INVALID") {
+        "Неверный код подтверждения".to_string()
+    } else if text.contains("PHONE_CODE_EXPIRED") {
+        "Код истёк, запросите новый".to_string()
+    } else if text.contains("AUTH_KEY_UNREGISTERED") || text.contains("SESSION_REVOKED") {
+        "Сессия истекла, войдите заново".to_string()
+    } else if text.contains("PASSWORD_HASH_INVALID") {
+        "Неверный пароль".to_string()
+    } else {
+        text
+    }
+}
+
+fn normalize_phone(raw: &str) -> String {
+    let chars: String = raw
+        .chars()
+        .filter(|c| c.is_ascii_digit() || *c == '+')
+        .collect();
+    if chars.starts_with('+') {
+        chars
+    } else {
+        format!("+{chars}")
+    }
+}
+
+fn encode_userinfo(value: &str) -> String {
+    let mut out = String::new();
+    for byte in value.as_bytes() {
+        let ch = *byte as char;
+        if ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.' | '~') {
+            out.push(ch);
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
+}
+
+fn auth_state_inner(inner: &Inner) -> AuthState {
+    if let Some(profile) = &inner.profile {
+        return AuthState {
+            status: "ready".to_string(),
+            profile: Some(profile.clone()),
+            error: inner.error.clone(),
+            hint: None,
+        };
+    }
+    if inner.password_token.is_some() {
+        return AuthState {
+            status: "password".to_string(),
+            profile: None,
+            error: inner.error.clone(),
+            hint: None,
+        };
+    }
+    if inner.login_token.is_some() {
+        return AuthState {
+            status: "code".to_string(),
+            profile: None,
+            error: inner.error.clone(),
+            hint: Some(inner.phone.clone()),
+        };
+    }
+    if let Some(error) = &inner.error {
+        return AuthState {
+            status: "error".to_string(),
+            profile: None,
+            error: Some(error.clone()),
+            hint: None,
+        };
+    }
+    AuthState {
+        status: "idle".to_string(),
+        profile: None,
+        error: None,
+        hint: None,
+    }
+}
+
+async fn ensure_connected(app: &AppHandle, state: &TgState) -> Result<Client, String> {
+    let _connect_guard = state.connect_lock.lock().await;
+    if let Some(client) = state.inner.lock().await.client.clone() {
+        return Ok(client);
+    }
+
+    let settings = state.settings.lock().await.clone();
+    let dir = data_dir(app)?;
+    let session = SqliteSession::open(dir.join("macgram.session"))
+        .await
+        .map_err(|err| format!("Не удалось открыть сессию: {err}"))?;
+    let session = Arc::new(session);
+
+    let mut params = ConnectionParams::default();
+    params.device_model = "MacGram Desktop".to_string();
+    params.system_version = "1.0".to_string();
+    params.app_version = APP_BUILD.to_string();
+    params.lang_code = "ru".to_string();
+    params.system_lang_code = "ru".to_string();
+    if let Some(proxy) = &settings.proxy {
+        if !proxy.host.trim().is_empty() {
+            let auth = match (proxy.username.as_deref(), proxy.password.as_deref()) {
+                (Some(user), Some(pass)) if !user.is_empty() => {
+                    format!("{}:{}@", encode_userinfo(user), encode_userinfo(pass))
+                }
+                _ => String::new(),
+            };
+            params.proxy_url = Some(format!(
+                "socks5://{auth}{}:{}",
+                proxy.host.trim(),
+                proxy.port
+            ));
+        }
+    }
+
+    let SenderPool {
+        runner,
+        handle,
+        updates,
+    } = SenderPool::with_configuration(Arc::clone(&session), settings.api_id.max(1), params);
+    let client = Client::new(handle);
+    tokio::spawn(async move {
+        let _ = runner.run().await;
+    });
+
+    let app_handle = app.clone();
+    let update_client = client.clone();
+    let task = tokio::spawn(async move {
+        let Ok(mut stream) = update_client
+            .stream_updates(updates, UpdatesConfiguration { catch_up: true })
+            .await
+        else {
+            return;
+        };
+        loop {
+            match stream.next().await {
+                Ok(Update::NewMessage(message)) => {
+                    let item = message_to_item(&message);
+                    let _ = app_handle.emit("tg-message", item);
+                }
+                Ok(_) => {}
+                Err(_) => break,
+            }
+        }
+    });
+
+    let mut inner = state.inner.lock().await;
+    inner.client = Some(client.clone());
+    inner.session = Some(session);
+    inner.updates_task = Some(task);
+    Ok(client)
+}
+
+pub async fn reset_connection(state: &TgState) {
+    let _connect_guard = state.connect_lock.lock().await;
+    let mut inner = state.inner.lock().await;
+    if let Some(task) = inner.updates_task.take() {
+        task.abort();
+    }
+    inner.client = None;
+    inner.session = None;
+    inner.login_token = None;
+    inner.password_token = None;
+    inner.error = None;
+}
+
+#[tauri::command]
+pub async fn auth_state(app: AppHandle, state: State<'_, TgState>) -> Result<AuthState, String> {
+    let client = match ensure_connected(&app, &state).await {
+        Ok(client) => client,
+        Err(err) => {
+            let mut inner = state.inner.lock().await;
+            inner.error = Some(err);
+            return Ok(auth_state_inner(&inner));
+        }
+    };
+
+    let outcome: Result<Option<Profile>, String> =
+        match tokio::time::timeout(Duration::from_secs(40), client.is_authorized()).await {
+            Ok(Ok(true)) => client
+                .get_me()
+                .await
+                .map(|user| Some(profile_from_user(&user)))
+                .map_err(|err| friendly(err.to_string())),
+            Ok(Ok(false)) => Ok(None),
+            Ok(Err(err)) => Err(friendly(err.to_string())),
+            Err(_) => Err("Тайм-аут подключения к Telegram".to_string()),
+        };
+
+    let mut inner = state.inner.lock().await;
+    match outcome {
+        Ok(Some(profile)) => {
+            inner.profile = Some(profile);
+            inner.error = None;
+        }
+        Ok(None) => {
+            inner.profile = None;
+            inner.error = None;
+        }
+        Err(err) => inner.error = Some(err),
+    }
+
+    Ok(auth_state_inner(&inner))
+}
+
+#[tauri::command]
+pub async fn login(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    phone: String,
+    api_id: i32,
+    api_hash: String,
+) -> Result<AuthState, String> {
+    {
+        let mut settings = state.settings.lock().await;
+        settings.api_id = api_id;
+        settings.api_hash = api_hash.clone();
+        save_settings(&app, &settings)?;
+    }
+
+    let client = ensure_connected(&app, &state).await?;
+    let normalized = normalize_phone(&phone);
+    let mut inner = state.inner.lock().await;
+    if normalized.trim_matches('+').is_empty() {
+        inner.error = Some("Введите номер телефона".to_string());
+        return Ok(auth_state_inner(&inner));
+    }
+
+    match client.request_login_code(&normalized, &api_hash).await {
+        Ok(token) => {
+            inner.login_token = Some(token);
+            inner.password_token = None;
+            inner.phone = normalized;
+            inner.profile = None;
+            inner.error = None;
+        }
+        Err(err) => inner.error = Some(friendly(err.to_string())),
+    }
+
+    Ok(auth_state_inner(&inner))
+}
+
+#[tauri::command]
+pub async fn submit_code(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    code: String,
+) -> Result<AuthState, String> {
+    let client = ensure_connected(&app, &state).await?;
+    let mut inner = state.inner.lock().await;
+
+    let Some(token) = inner.login_token.as_ref() else {
+        inner.error = Some("Сначала запросите код подтверждения".to_string());
+        return Ok(auth_state_inner(&inner));
+    };
+    let code = code.trim().to_string();
+    if code.is_empty() {
+        inner.error = Some("Введите код из Telegram".to_string());
+        return Ok(auth_state_inner(&inner));
+    }
+
+    match client.sign_in(token, &code).await {
+        Ok(user) => {
+            inner.profile = Some(profile_from_user(&user));
+            inner.login_token = None;
+            inner.password_token = None;
+            inner.error = None;
+        }
+        Err(SignInError::PasswordRequired(password_token)) => {
+            inner.login_token = None;
+            inner.password_token = Some(password_token);
+            inner.error = None;
+        }
+        Err(SignInError::InvalidCode) => {
+            inner.error = Some("Неверный код подтверждения".to_string());
+        }
+        Err(SignInError::SignUpRequired) => {
+            inner.error = Some(
+                "Аккаунта нет. Зарегистрируйтесь в официальном приложении Telegram.".to_string(),
+            );
+        }
+        Err(SignInError::InvalidPassword(token)) => {
+            inner.password_token = Some(token);
+            inner.error = Some("Неверный пароль".to_string());
+        }
+        Err(SignInError::Other(err)) => inner.error = Some(friendly(err.to_string())),
+    }
+
+    Ok(auth_state_inner(&inner))
+}
+
+#[tauri::command]
+pub async fn submit_password(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    password: String,
+) -> Result<AuthState, String> {
+    let client = ensure_connected(&app, &state).await?;
+    let mut inner = state.inner.lock().await;
+
+    let Some(token) = inner.password_token.take() else {
+        inner.error = Some("Введите код подтверждения заново".to_string());
+        return Ok(auth_state_inner(&inner));
+    };
+
+    match client.check_password(token, password).await {
+        Ok(user) => {
+            inner.profile = Some(profile_from_user(&user));
+            inner.password_token = None;
+            inner.error = None;
+        }
+        Err(SignInError::InvalidPassword(token)) => {
+            inner.password_token = Some(token);
+            inner.error = Some("Неверный пароль".to_string());
+        }
+        Err(SignInError::PasswordRequired(token)) => {
+            inner.password_token = Some(token);
+            inner.error = Some("Нужен пароль облачной защиты".to_string());
+        }
+        Err(err) => inner.error = Some(friendly(err.to_string())),
+    }
+
+    Ok(auth_state_inner(&inner))
+}
+
+#[tauri::command]
+pub async fn logout(state: State<'_, TgState>) -> Result<AuthState, String> {
+    let mut inner = state.inner.lock().await;
+    if let Some(task) = inner.updates_task.take() {
+        task.abort();
+    }
+    if let Some(client) = inner.client.take() {
+        let _ = client.sign_out().await;
+    }
+    inner.session = None;
+    inner.login_token = None;
+    inner.password_token = None;
+    inner.profile = None;
+    inner.error = None;
+    inner.phone.clear();
+
+    drop(inner);
+    state.peers.lock().await.clear();
+    state.contacts.lock().await.clear();
+
+    Ok(AuthState {
+        status: "idle".to_string(),
+        ..Default::default()
+    })
+}
+
+#[tauri::command]
+pub async fn list_chats(
+    app: AppHandle,
+    state: State<'_, TgState>,
+) -> Result<Vec<ChatItem>, String> {
+    let client = ensure_connected(&app, &state).await?;
+    let mut iter = client.iter_dialogs();
+    let mut items = Vec::new();
+    let mut refs = HashMap::new();
+    let mut full = HashMap::new();
+
+    while let Some(dialog) = iter.next().await.map_err(|err| friendly(err.to_string()))? {
+        if items.len() >= 250 {
+            break;
+        }
+        let peer = dialog.peer().clone();
+        let Some(peer_id) = peer.id().bot_api_dialog_id() else {
+            continue;
+        };
+        let (unread, pinned) = match &dialog.raw {
+            tl::enums::Dialog::Dialog(raw) => (raw.unread_count, raw.pinned),
+            _ => (0, false),
+        };
+
+        refs.insert(peer_id, dialog.peer_ref());
+        full.insert(peer_id, peer.clone());
+
+        let last = dialog.last_message.as_ref();
+        items.push(ChatItem {
+            id: peer_id.to_string(),
+            title: peer_title(&peer),
+            preview: preview_of(last),
+            date: last.map(|message| message.date().as_second()).unwrap_or(0),
+            unread,
+            pinned,
+            muted: false,
+            kind: peer_kind(&peer).to_string(),
+            premium: peer_premium(&peer),
+        });
+    }
+
+    *state.peers.lock().await = refs;
+    *state.contacts.lock().await = full;
+
+    Ok(items)
+}
+
+#[tauri::command]
+pub async fn list_messages(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    peer_id: String,
+    offset_id: Option<i32>,
+) -> Result<Vec<MessageItem>, String> {
+    let client = ensure_connected(&app, &state).await?;
+    let id: i64 = peer_id
+        .parse()
+        .map_err(|_| "Некорректный идентификатор чата".to_string())?;
+    let peer_ref = {
+        let peers = state.peers.lock().await;
+        peers.get(&id).copied()
+    }
+    .ok_or_else(|| "Чат не найден. Обновите список чатов.".to_string())?;
+
+    let mut iter = client.iter_messages(peer_ref).limit(40);
+    if let Some(offset) = offset_id.filter(|value| *value > 0) {
+        iter = iter.offset_id(offset);
+    }
+
+    let mut messages = Vec::new();
+    while let Some(message) = iter.next().await.map_err(|err| friendly(err.to_string()))? {
+        messages.push(message_to_item(&message));
+    }
+    messages.reverse();
+    Ok(messages)
+}
+
+#[tauri::command]
+pub async fn send_message(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    peer_id: String,
+    text: String,
+) -> Result<MessageItem, String> {
+    let client = ensure_connected(&app, &state).await?;
+    let id: i64 = peer_id
+        .parse()
+        .map_err(|_| "Некорректный идентификатор чата".to_string())?;
+    let peer_ref = {
+        let peers = state.peers.lock().await;
+        peers.get(&id).copied()
+    }
+    .ok_or_else(|| "Чат не найден. Обновите список чатов.".to_string())?;
+
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return Err("Пустое сообщение".to_string());
+    }
+    if trimmed.chars().count() > 4096 {
+        return Err("Сообщение длиннее 4096 символов".to_string());
+    }
+
+    let message = client
+        .send_message(peer_ref, trimmed)
+        .await
+        .map_err(|err| friendly(err.to_string()))?;
+    Ok(message_to_item(&message))
+}
+
+#[tauri::command]
+pub async fn mark_read(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    peer_id: String,
+) -> Result<(), String> {
+    let client = ensure_connected(&app, &state).await?;
+    let id: i64 = peer_id
+        .parse()
+        .map_err(|_| "Некорректный идентификатор чата".to_string())?;
+    let peer_ref = {
+        let peers = state.peers.lock().await;
+        peers.get(&id).copied()
+    }
+    .ok_or_else(|| "Чат не найден".to_string())?;
+
+    let last_id = client
+        .iter_messages(peer_ref)
+        .limit(1)
+        .next()
+        .await
+        .ok()
+        .flatten()
+        .map(|message| message.id())
+        .unwrap_or(0);
+
+    let input_peer: tl::enums::InputPeer = peer_ref.into();
+    let request = tl::functions::messages::ReadHistory {
+        peer: input_peer,
+        max_id: last_id,
+    };
+    let _ = client.invoke(&request).await;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn avatar(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    peer_id: String,
+) -> Result<Option<String>, String> {
+    let id: i64 = peer_id
+        .parse()
+        .map_err(|_| "Некорректный идентификатор чата".to_string())?;
+    let path = media_dir(&app)?.join(format!("avatar-{id}.jpg"));
+    if path.exists() {
+        return Ok(Some(path.to_string_lossy().to_string()));
+    }
+
+    let peer = {
+        let contacts = state.contacts.lock().await;
+        contacts.get(&id).cloned()
+    };
+    let Some(peer) = peer else {
+        return Ok(None);
+    };
+
+    let client = match ensure_connected(&app, &state).await {
+        Ok(client) => client,
+        Err(_) => return Ok(None),
+    };
+
+    match peer.photo(true).await {
+        Ok(Some(photo)) => {
+            if client.download_media(&photo, &path).await.is_ok() {
+                Ok(Some(path.to_string_lossy().to_string()))
+            } else {
+                Ok(None)
+            }
+        }
+        _ => Ok(None),
+    }
+}
+
+#[tauri::command]
+pub async fn media_url(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    peer_id: String,
+    message_id: i32,
+) -> Result<Option<String>, String> {
+    let client = ensure_connected(&app, &state).await?;
+    let id: i64 = peer_id
+        .parse()
+        .map_err(|_| "Некорректный идентификатор чата".to_string())?;
+    let peer_ref = {
+        let peers = state.peers.lock().await;
+        peers.get(&id).copied()
+    }
+    .ok_or_else(|| "Чат не найден".to_string())?;
+
+    let message = fetch_message(&client, peer_ref, message_id).await?;
+    let Some(media) = message.media() else {
+        return Ok(None);
+    };
+
+    let path = media_dir(&app)?.join(format!("m{id}_{message_id}.{}", media_ext(&media)));
+    if !path.exists() {
+        client
+            .download_media(&media, &path)
+            .await
+            .map_err(|err| friendly(err.to_string()))?;
+    }
+    Ok(Some(path.to_string_lossy().to_string()))
+}
+
+#[tauri::command]
+pub async fn open_media(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    peer_id: String,
+    message_id: i32,
+) -> Result<OpenResult, String> {
+    let client = ensure_connected(&app, &state).await?;
+    let id: i64 = peer_id
+        .parse()
+        .map_err(|_| "Некорректный идентификатор чата".to_string())?;
+    let peer_ref = {
+        let peers = state.peers.lock().await;
+        peers.get(&id).copied()
+    }
+    .ok_or_else(|| "Чат не найден".to_string())?;
+
+    let message = fetch_message(&client, peer_ref, message_id).await?;
+    let Some(media) = message.media() else {
+        return Ok(OpenResult {
+            ok: false,
+            error: Some("В сообщении нет медиа".to_string()),
+        });
+    };
+
+    let default_name = format!("macgram-{message_id}.{}", media_ext(&media));
+    let raw_name = media_file_name(&media).unwrap_or(default_name);
+    let file_name = std::path::Path::new(&raw_name)
+        .file_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_else(|| format!("macgram-{message_id}"));
+
+    let dir = std::env::temp_dir().join("MacGram");
+    if let Err(err) = std::fs::create_dir_all(&dir) {
+        return Ok(OpenResult {
+            ok: false,
+            error: Some(err.to_string()),
+        });
+    }
+    let path = dir.join(file_name);
+
+    if let Err(err) = client.download_media(&media, &path).await {
+        return Ok(OpenResult {
+            ok: false,
+            error: Some(friendly(err.to_string())),
+        });
+    }
+
+    match open::that(&path) {
+        Ok(()) => Ok(OpenResult {
+            ok: true,
+            error: None,
+        }),
+        Err(err) => Ok(OpenResult {
+            ok: false,
+            error: Some(err.to_string()),
+        }),
+    }
+}
+
+async fn fetch_message(
+    client: &Client,
+    peer_ref: PeerRef,
+    message_id: i32,
+) -> Result<Message, String> {
+    client
+        .iter_messages(peer_ref)
+        .offset_id(message_id.saturating_add(1))
+        .limit(1)
+        .next()
+        .await
+        .map_err(|err| friendly(err.to_string()))?
+        .ok_or_else(|| "Сообщение не найдено".to_string())
+}
+
+fn profile_from_user(user: &User) -> Profile {
+    if let tl::enums::User::User(raw) = &user.raw {
+        Profile {
+            id: raw.id.to_string(),
+            name: user.full_name(),
+            username: raw.username.clone(),
+            phone: raw.phone.clone(),
+            premium: raw.premium,
+        }
+    } else {
+        Profile {
+            id: "0".to_string(),
+            name: "Вы".to_string(),
+            ..Default::default()
+        }
+    }
+}
+
+fn peer_title(peer: &Peer) -> String {
+    match peer {
+        Peer::User(user) => {
+            let full = user.full_name();
+            if full.trim().is_empty() {
+                user.username().unwrap_or("Пользователь").to_string()
+            } else {
+                full
+            }
+        }
+        _ => peer.name().unwrap_or("Без названия").to_string(),
+    }
+}
+
+fn peer_kind(peer: &Peer) -> &'static str {
+    match peer {
+        Peer::User(_) => "user",
+        Peer::Channel(_) => "channel",
+        _ => "group",
+    }
+}
+
+fn peer_premium(peer: &Peer) -> bool {
+    match peer {
+        Peer::User(user) => matches!(&user.raw, tl::enums::User::User(raw) if raw.premium),
+        _ => false,
+    }
+}
+
+fn preview_of(message: Option<&Message>) -> String {
+    let Some(message) = message else {
+        return String::new();
+    };
+    let text = message.text().replace('\n', " ");
+    if !text.trim().is_empty() {
+        return text;
+    }
+    message
+        .media()
+        .as_ref()
+        .map(media_label)
+        .unwrap_or_default()
+        .to_string()
+}
+
+fn media_label(media: &Media) -> &'static str {
+    match media {
+        Media::Photo(_) => "Фото",
+        Media::Sticker(_) => "Стикер",
+        Media::Document(document) => {
+            let mime = document.mime_type().unwrap_or("");
+            if mime.starts_with("video/") {
+                "Видео"
+            } else if mime.starts_with("audio/") {
+                "Аудио"
+            } else {
+                "Файл"
+            }
+        }
+        Media::Contact(_) => "Контакт",
+        Media::Poll(_) => "Опрос",
+        Media::Geo(_) | Media::GeoLive(_) | Media::Venue(_) => "Геопозиция",
+        Media::Dice(_) => "Стикер",
+        _ => "Медиа",
+    }
+}
+
+fn message_to_item(message: &Message) -> MessageItem {
+    let media = message.media().as_ref().and_then(media_info);
+    let text = message.text().to_string();
+    let sender_name = if message.outgoing() {
+        String::new()
+    } else {
+        message.sender().map(peer_title).unwrap_or_default()
+    };
+    let peer_id = message
+        .peer_id()
+        .bot_api_dialog_id()
+        .map(|id| id.to_string())
+        .unwrap_or_default();
+
+    MessageItem {
+        id: message.id(),
+        peer_id,
+        text: text.clone(),
+        date: message.date().as_second(),
+        out: message.outgoing(),
+        sender_name,
+        media: media.clone(),
+        service: message.action().is_some() && text.is_empty() && media.is_none(),
+    }
+}
+
+fn media_info(media: &Media) -> Option<MediaInfo> {
+    match media {
+        Media::Photo(_) => Some(MediaInfo {
+            kind: "photo".to_string(),
+            mime: None,
+            name: None,
+            size: None,
+        }),
+        Media::Sticker(sticker) => Some(MediaInfo {
+            kind: "sticker".to_string(),
+            mime: sticker.document.mime_type().map(str::to_string),
+            name: sticker.document.name().map(str::to_string),
+            size: sticker.document.size().map(|size| size as u64),
+        }),
+        Media::Document(document) => {
+            let mime = document.mime_type().map(str::to_string);
+            let kind = if document.is_animated() {
+                "gif"
+            } else if mime
+                .as_deref()
+                .map(|value| value.starts_with("video/"))
+                .unwrap_or(false)
+            {
+                "video"
+            } else if mime
+                .as_deref()
+                .map(|value| value.starts_with("audio/"))
+                .unwrap_or(false)
+            {
+                "audio"
+            } else {
+                "document"
+            };
+            Some(MediaInfo {
+                kind: kind.to_string(),
+                mime,
+                name: document.name().map(str::to_string),
+                size: document.size().map(|size| size as u64),
+            })
+        }
+        Media::Contact(_) => Some(MediaInfo {
+            kind: "contact".to_string(),
+            mime: None,
+            name: None,
+            size: None,
+        }),
+        Media::Poll(_) => Some(MediaInfo {
+            kind: "poll".to_string(),
+            mime: None,
+            name: None,
+            size: None,
+        }),
+        Media::Geo(_) | Media::GeoLive(_) | Media::Venue(_) => Some(MediaInfo {
+            kind: "geo".to_string(),
+            mime: None,
+            name: None,
+            size: None,
+        }),
+        Media::Dice(_) => Some(MediaInfo {
+            kind: "sticker".to_string(),
+            mime: None,
+            name: None,
+            size: None,
+        }),
+        _ => None,
+    }
+}
+
+fn media_ext(media: &Media) -> &'static str {
+    let mime = match media {
+        Media::Photo(_) => return "jpg",
+        Media::Sticker(sticker) => sticker.document.mime_type(),
+        Media::Document(document) => document.mime_type(),
+        _ => None,
+    };
+    match mime.unwrap_or("") {
+        value if value.contains("jpeg") => "jpg",
+        value if value.contains("png") => "png",
+        value if value.contains("webp") => "webp",
+        value if value.contains("gif") => "gif",
+        value if value.contains("mp4") => "mp4",
+        value if value.contains("webm") => "webm",
+        value if value.contains("quicktime") => "mov",
+        value if value.contains("mpeg") => "mp3",
+        value if value.contains("ogg") => "ogg",
+        value if value.contains("pdf") => "pdf",
+        value if value.contains("zip") => "zip",
+        _ => "bin",
+    }
+}
+
+fn media_file_name(media: &Media) -> Option<String> {
+    match media {
+        Media::Document(document) => document.name().map(str::to_string),
+        Media::Sticker(sticker) => sticker.document.name().map(str::to_string),
+        _ => None,
+    }
+}
+
+#[allow(dead_code)]
+pub fn load_initial_settings(app: &AppHandle) -> Settings {
+    load_settings(app)
+}
