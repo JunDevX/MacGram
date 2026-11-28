@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="ru" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MacGram - Общайся в телеграм, со стилем MacOS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        /* ==========================================================================
+           MATERIAL DESIGN 3 (MATERIAL YOU) — RED TONAL PALETTE & AUTO OS THEME
+           ========================================================================== */
+        :root {
+            color-scheme: light dark;
+
+            /* Red Material You 3 (Light Mode — Crimson / Ruby Red) */
+            --md-sys-color-primary: #A61C24;
+            --md-sys-color-on-primary: #FFFFFF;
+            --md-sys-color-primary-container: #FFDAD6;
+            --md-sys-color-on-primary-container: #410004;
+            
+            --md-sys-color-secondary: #775654;
+            --md-sys-color-on-secondary: #FFFFFF;
+            --md-sys-color-secondary-container: #FFDAD7;
+            --md-sys-color-on-secondary-container: #2C1514;
+            
+            --md-sys-color-tertiary: #735A2E;
+            --md-sys-color-on-tertiary: #FFFFFF;
+            --md-sys-color-tertiary-container: #FFDEA7;
+            --md-sys-color-on-tertiary-container: #271900;
+
+            --md-sys-color-surface: #FFF8F7;
+            --md-sys-color-on-surface: #231919;
+            --md-sys-color-on-surface-variant: #534342;
+            --md-sys-color-outline: #857371;
+            --md-sys-color-outline-variant: #D8C2C0;
+
+            --md-sys-color-surface-container-lowest: #FFFFFF;
+            --md-sys-color-surface-container-low: #FFF0EF;
+            --md-sys-color-surface-container: #FCEAE8;
+            --md-sys-color-surface-container-high: #F6E4E2;
+            --md-sys-color-surface-container-highest: #F1DEDC;
+
+            /* Motion Curves (Material 3 Emphasized & Spring) */
+            --md-motion-emphasized: cubic-bezier(0.2, 0, 0, 1);
+            --md-motion-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+            --md-motion-standard: cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Automatic Dark Mode synced strictly with OS preference */
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --md-sys-color-primary: #FFB4AB;
+                --md-sys-color-on-primary: #690009;
+                --md-sys-color-primary-container: #8A0915;
+                --md-sys-color-on-primary-container: #FFDAD6;
+
+                --md-sys-color-secondary: #E7BDB9;
+                --md-sys-color-on-secondary: #442928;
+                --md-sys-color-secondary-container: #5D3F3D;
+                --md-sys-color-on-secondary-container: #FFDAD7;
+
+                --md-sys-color-tertiary: #E2C28C;
+                --md-sys-color-on-tertiary: #402D04;
+                --md-sys-color-tertiary-container: #594319;
+                --md-sys-color-on-tertiary-container: #FFDEA7;
+
+                --md-sys-color-surface: #1A1111;
+                --md-sys-color-on-surface: #F1DEDC;
+                --md-sys-color-on-surface-variant: #D8C2C0;
+                --md-sys-color-outline: #A08C8A;
+                --md-sys-color-outline-variant: #534342;
+
+                --md-sys-color-surface-container-lowest: #140C0C;
+                --md-sys-color-surface-container-low: #231919;
+                --md-sys-color-surface-container: #271D1D;
+                --md-sys-color-surface-container-high: #322827;
+                --md-sys-color-surface-container-highest: #3D3231;
+            }
+        }
+
+        /* ==========================================================================
+           BASE STYLES & M3 UTILITIES
+           ========================================================================== */
+        body {
+            font-family: 'Plus Jakarta Sans', 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--md-sys-color-surface);
+            color: var(--md-sys-color-on-surface);
+            transition: background-color 0.45s var(--md-motion-emphasized), color 0.45s var(--md-motion-emphasized);
+            overflow-x: hidden;
+        }
+
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Surface Helpers */
+        .m3-surface { background-color: var(--md-sys-color-surface); }
+        .m3-surface-lowest { background-color: var(--md-sys-color-surface-container-lowest); }
+        .m3-surface-low { background-color: var(--md-sys-color-surface-container-low); }
+        .m3-surface-container { background-color: var(--md-sys-color-surface-container); }
+        .m3-surface-high { background-color: var(--md-sys-color-surface-container-high); }
+        .m3-surface-highest { background-color: var(--md-sys-color-surface-container-highest); }
+        
+        .m3-primary { background-color: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
+        .m3-primary-container { background-color: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+        .m3-secondary-container { background-color: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+        .m3-tertiary-container { background-color: var(--md-sys-color-tertiary-container); color: var(--md-sys-color-on-tertiary-container); }
+
+        .m3-text-primary { color: var(--md-sys-color-primary); }
+        .m3-text-variant { color: var(--md-sys-color-on-surface-variant); }
+        .m3-border-variant { border-color: var(--md-sys-color-outline-variant); }
+
+        /* Smooth theme transition on containers */
+        .m3-card, .m3-pill, .m3-surface, .m3-surface-low, .m3-surface-container, .m3-surface-high, .m3-surface-highest {
+            transition: background-color 0.4s var(--md-motion-emphasized), 
+                        border-color 0.4s var(--md-motion-emphasized), 
+                        color 0.4s var(--md-motion-emphasized),
+                        transform 0.35s var(--md-motion-spring),
+                        box-shadow 0.35s var(--md-motion-emphasized);
+        }
+
+        /* M3 Card Hover Elevation */
+        .m3-bento-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.12);
+        }
+
+        /* Material Ripple Effect */
+        .ripple-btn {
+            position: relative;
+            overflow: hidden;
+            transform: translate3d(0, 0, 0);
+        }
+        .ripple-wave {
+            position: absolute;
+            border-radius: 50%;
+            transform: scale(0);
+            animation: m3-ripple 0.6s var(--md-motion-emphasized);
+            background-color: currentColor;
+            opacity: 0.18;
+            pointer-events: none;
+        }
+        @keyframes m3-ripple {
+            to {
+                transform: scale(4);
+                opacity: 0;
+            }
+        }
+
+        /* Scroll Reveal Animations */
+        .reveal-item {
+            opacity: 0;
+            transform: translateY(28px) scale(0.98);
+            transition: opacity 0.7s var(--md-motion-emphasized), transform 0.75s var(--md-motion-spring);
+        }
+        .reveal-item.is-visible {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+
+        /* Spring Message Pop-in inside MacGram Mockup */
+        @keyframes bubbleSpring {
+            0% { opacity: 0; transform: translateY(14px) scale(0.92); }
+            70% { opacity: 1; transform: translateY(-2px) scale(1.01); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .msg-bubble-anim {
+            animation: bubbleSpring 0.45s var(--md-motion-spring) forwards;
+        }
+
+        /* Custom Thin Scrollbar for Mockup & Code */
+        .thin-scroll::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        .thin-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .thin-scroll::-webkit-scrollbar-thumb {
+            background: var(--md-sys-color-outline-variant);
+            border-radius: 9999px;
+        }
+
+        /* Respect prefers-reduced-motion */
+        @media (prefers-reduced-motion: reduce) {
+            *, ::before, ::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+                scroll-behavior: auto !important;
+            }
+            .reveal-item {
+                opacity: 1;
+                transform: none;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased selection:opacity-90">
+
+    <!-- ==========================================================================
+         FLOATING MATERIAL YOU 3 TOP APP BAR (RED PALETTE & AUTO OS THEME)
+         ========================================================================== -->
+    <header class="sticky top-0 z-50 px-3 sm:px-6 pt-3">
+        <nav class="max-w-7xl mx-auto rounded-full px-4 sm:px-6 py-2.5 backdrop-blur-xl border m3-border-variant shadow-sm flex items-center justify-between gap-2"
+             style="background-color: color-mix(in srgb, var(--md-sys-color-surface-container-low) 84%, transparent);">
+            
+            <!-- Brand Logo -->
+            <a href="#" class="flex items-center gap-2.5 group focus:outline-none">
+                <div class="w-9 h-9 rounded-full m3-primary flex items-center justify-center shadow-sm transition-transform duration-300 group-hover:scale-105">
+                    <!-- Custom MacGram Plane + Sparkle SVG -->
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M22 2L11 13"/>
+                        <path d="M22 2L15 22L11 13L2 9L22 2Z"/>
+                    </svg>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="font-bold text-lg tracking-tight">MacGram</span>
+                    <span class="hidden md:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono-code font-semibold m3-secondary-container">
+                        NIGHTLY 0.0.3
+                    </span>
+                </div>
+            </a>
+
+            <!-- Desktop Navigation Links -->
+            <div class="hidden lg:flex items-center gap-1 text-sm font-medium">
+                <a href="#preview" class="px-4 py-2 rounded-full hover:bg-black/5 dark:hover:bg-white/5 transition-colors">Интерфейс</a>
+                <a href="#features" class="px-4 py-2 rounded-full hover:bg-black/5 dark:hover:bg-white/5 transition-colors">Возможности</a>
+                <a href="#architecture" class="px-4 py-2 rounded-full hover:bg-black/5 dark:hover:bg-white/5 transition-colors">Архитектура</a>
+                <a href="#roadmap" class="px-4 py-2 rounded-full hover:bg-black/5 dark:hover:bg-white/5 transition-colors">Roadmap</a>
+                <a href="#download" class="px-4 py-2 rounded-full hover:bg-black/5 dark:hover:bg-white/5 transition-colors">Скачать</a>
+            </div>
+
+            <!-- OS Theme Indicator & GitHub Pill Button -->
+            <div class="flex items-center gap-2">
+                <!-- Automatic OS Theme Status Pill -->
+                <div class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium m3-surface-highest border m3-border-variant m3-text-variant" title="Тема страницы автоматически синхронизируется с темой вашей ОС">
+                    <span class="w-2 h-2 rounded-full m3-primary"></span>
+                    <span id="osThemeLabel">Тема ОС: Светлая</span>
+                </div>
+
+                <!-- GitHub Pill Button -->
+                <a href="https://github.com/JunDevX/MacGram" target="_blank" rel="noopener noreferrer"
+                   class="ripple-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold m3-primary-container hover:opacity-95">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                        <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
+                    </svg>
+                    <span>GitHub</span>
+                </a>
+            </div>
+        </nav>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-8 sm:pt-14 pb-24 space-y-24 sm:space-y-32">
+
+        <!-- ==========================================================================
+             1. HERO SECTION & INTERACTIVE MACGRAM CLIENT PREVIEW
+             ========================================================================== -->
+        <section id="preview" class="space-y-12">
+            <!-- Hero Copy -->
+            <div class="text-center max-w-4xl mx-auto space-y-6 reveal-item">
+                <!-- M3 Assist / Status Chips -->
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                    <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-mono-code font-semibold m3-primary-container">
+                        <span class="w-2 h-2 rounded-full m3-primary animate-pulse"></span>
+                        build: NIGHTLY 0.0.3
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium m3-surface-high border m3-border-variant">
+                        Rust + Tauri 2 + grammers 0.12
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium m3-tertiary-container">
+                        GPL-3.0 Open Source
+                    </span>
+                </div>
+
+                <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.12]">
+                    Эстетика macOS-клиентов.<br>
+                    <span class="m3-text-primary">Нативная скорость Rust.</span>
+                </h1>
+
+                <p class="text-base sm:text-lg m3-text-variant max-w-2xl mx-auto leading-relaxed">
+                    <strong>MacGram</strong> — сверхлёгкий десктопный клиент Telegram с узкой панелью чатов, стеклянным интерфейсом, компактной типографикой 13px и пружинными анимациями. Вся работа с MTProto, авторизацией и кэшем идёт в нативном <strong>Rust</strong> — Webview отвечает только за отрисовку.
+                </p>
+
+                <!-- Hero Action Pills -->
+                <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+                    <a href="#download" class="ripple-btn inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full text-sm font-semibold m3-primary shadow-md hover:shadow-lg">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                        <span>Скачать для ПК</span>
+                    </a>
+                    <a href="https://github.com/JunDevX/MacGram" target="_blank" rel="noopener noreferrer"
+                       class="ripple-btn inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full text-sm font-semibold m3-secondary-container hover:opacity-90">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
+                        </svg>
+                        <span>JunDevX/MacGram</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- ======================================================================
+                 INTERACTIVE LIVE MACGRAM CLIENT WINDOW MOCKUP
+                 ====================================================================== -->
+            <div class="reveal-item max-w-5xl mx-auto">
+                <!-- Interactive Controls Bar above Window -->
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-3 px-2">
+                    <div class="flex items-center gap-2 text-xs font-medium m3-text-variant">
+                        <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+                        <span>Интерактивное превью клиента MacGram — покликайте чаты, темы и отправьте сообщение</span>
+                    </div>
+                    <!-- Theme Importer Demo Chips -->
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-[11px] m3-text-variant mr-1">Тема окна:</span>
+                        <button onclick="setMockupTheme('glass')" id="mockThemeGlass" class="px-3 py-1 rounded-full text-[11px] font-semibold m3-primary-container transition-all">Системная (ОС)</button>
+                        <button onclick="setMockupTheme('attheme')" id="mockThemeAttheme" class="px-3 py-1 rounded-full text-[11px] font-medium m3-surface-high border m3-border-variant hover:opacity-80 transition-all">.attheme (Ruby)</button>
+                        <button onclick="setMockupTheme('tdesktop')" id="mockThemeTdesktop" class="px-3 py-1 rounded-full text-[11px] font-medium m3-surface-high border m3-border-variant hover:opacity-80 transition-all">.tdesktop-theme</button>
+                    </div>
+                </div>
+
+                <!-- MacGram Frameless Tauri Window Container -->
+                <div id="macgramWindow" class="rounded-[26px] border m3-border-variant shadow-2xl overflow-hidden m3-surface-lowest transition-all duration-500">
+                    
+                    <!-- Custom Frameless TitleBar (src/components/TitleBar) -->
+                    <div class="px-4 py-2.5 border-b m3-border-variant flex items-center justify-between m3-surface-container backdrop-blur-md">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-[#FF5F56] inline-block"></span>
+                            <span class="w-3 h-3 rounded-full bg-[#FFBD2E] inline-block"></span>
+                            <span class="w-3 h-3 rounded-full bg-[#27C93F] inline-block"></span>
+                            <span class="ml-2 text-[12px] font-semibold tracking-tight">MacGram</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono-code m3-secondary-container">build: NIGHTLY 0.0.3</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="hidden sm:inline-flex items-center gap-1 text-[11px] m3-text-variant">
+                                <svg class="w-3.5 h-3.5 text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                                MTProto · grammers 0.12
+                            </span>
+                            <button onclick="toggleMockupSettings()" class="px-2.5 py-1 rounded-full text-[11px] font-medium m3-surface-highest hover:opacity-80 flex items-center gap-1">
+                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                                <span>Настройки</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Main Split Layout (Narrow macOS Sidebar + Chat Area) -->
+                    <div class="grid grid-cols-1 md:grid-cols-12 min-h-[460px] relative">
+                        
+                        <!-- Narrow Chat Sidebar (macOS aesthetic) -->
+                        <div class="md:col-span-4 lg:col-span-4 border-b md:border-b-0 md:border-r m3-border-variant m3-surface-low flex flex-col">
+                            
+                            <!-- Auto-Updater Banner from README.md -->
+                            <div id="updaterBanner" class="m-2.5 p-3 rounded-[18px] m3-primary-container border m3-border-variant space-y-2 transition-all">
+                                <div class="flex items-start justify-between gap-2">
+                                    <p class="text-[12px] leading-snug">
+                                        <strong>Обновление клиент!</strong> Проект был обновлён до новой версии <span class="font-mono-code font-semibold">v0.0.3</span>
+                                    </p>
+                                </div>
+                                <div id="updaterActionRow" class="flex items-center justify-between gap-2">
+                                    <button onclick="simulateUpdate()" class="ripple-btn px-3.5 py-1 rounded-full text-[11px] font-semibold m3-primary shadow-sm">
+                                        Обновить
+                                    </button>
+                                    <span class="text-[10px] opacity-75 font-mono-code">GitHub Releases</span>
+                                </div>
+                                <!-- Progress bar (hidden initially) -->
+                                <div id="updaterProgressBox" class="hidden space-y-1">
+                                    <div class="w-full h-1.5 rounded-full bg-black/10 overflow-hidden">
+                                        <div id="updaterProgressBar" class="h-full m3-primary transition-all duration-200" style="width: 0%"></div>
+                                    </div>
+                                    <p id="updaterStatusText" class="text-[10px] font-mono-code">Скачивание ассета...</p>
+                                </div>
+                            </div>
+
+                            <!-- Search Pill -->
+                            <div class="px-2.5 pb-2">
+                                <div class="flex items-center gap-2 px-3 py-1.5 rounded-full m3-surface-high text-[12px] m3-text-variant">
+                                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                                    <input type="text" id="chatSearchInput" onkeyup="filterMockupChats()" placeholder="Поиск диалогов..." class="bg-transparent w-full focus:outline-none text-[12px]">
+                                </div>
+                            </div>
+
+                            <!-- Chat List (13px compact typography) -->
+                            <div id="mockupChatList" class="px-2 pb-2 space-y-1 overflow-y-auto thin-scroll flex-1">
+                                <!-- Chat Item 1 (Active + Pinned + Premium) -->
+                                <button onclick="selectChat(0)" data-chat-idx="0" class="chat-row w-full text-left p-2 rounded-[16px] m3-secondary-container flex items-center gap-2.5 transition-all">
+                                    <div class="w-10 h-10 rounded-full m3-primary flex items-center justify-center font-bold text-xs shrink-0">JD</div>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center justify-between gap-1">
+                                            <div class="flex items-center gap-1 truncate">
+                                                <span class="font-semibold text-[13px] truncate">JunDevX · Dev</span>
+                                                <!-- Telegram Premium Star Badge -->
+                                                <svg class="w-3.5 h-3.5 m3-text-primary shrink-0" viewBox="0 0 24 24" fill="currentColor" title="Telegram Premium">
+                                                    <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/>
+                                                </svg>
+                                            </div>
+                                            <span class="text-[10px] opacity-70 shrink-0">11:24</span>
+                                        </div>
+                                        <div class="flex items-center justify-between gap-1 mt-0.5">
+                                            <p class="text-[12px] opacity-80 truncate">Rust + grammers 0.12 летает 🚀</p>
+                                            <span class="text-[10px] opacity-60">📌</span>
+                                        </div>
+                                    </div>
+                                </button>
+
+                                <!-- Chat Item 2 -->
+                                <button onclick="selectChat(1)" data-chat-idx="1" class="chat-row w-full text-left p-2 rounded-[16px] hover:bg-black/5 dark:hover:bg-white/5 flex items-center gap-2.5 transition-all">
+                                    <div class="w-10 h-10 rounded-full bg-rose-700 text-white flex items-center justify-center font-bold text-xs shrink-0">RS</div>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center justify-between gap-1">
+                                            <span class="font-semibold text-[13px] truncate">Rust & Tauri Community</span>
+                                            <span class="text-[10px] m3-text-variant shrink-0">10:58</span>
+                                        </div>
+                                        <div class="flex items-center justify-between gap-1 mt-0.5">
+                                            <p class="text-[12px] m3-text-variant truncate">Потребление RAM всего ~45 МБ</p>
+                                            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold m3-primary">3</span>
+                                        </div>
+                                    </div>
+                                </button>
+
+                                <!-- Chat Item 3 -->
+                                <button onclick="selectChat(2)" data-chat-idx="2" class="chat-row w-full text-left p-2 rounded-[16px] hover:bg-black/5 dark:hover:bg-white/5 flex items-center gap-2.5 transition-all">
+                                    <div class="w-10 h-10 rounded-full bg-amber-700 text-white flex items-center justify-center font-bold text-xs shrink-0">UI</div>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center justify-between gap-1">
+                                            <div class="flex items-center gap-1 truncate">
+                                                <span class="font-semibold text-[13px] truncate">Дизайн-система</span>
+                                                <svg class="w-3.5 h-3.5 m3-text-primary shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/></svg>
+                                            </div>
+                                            <span class="text-[10px] m3-text-variant shrink-0">Вчера</span>
+                                        </div>
+                                        <p class="text-[12px] m3-text-variant truncate mt-0.5">Импортировал .attheme без проблем</p>
+                                    </div>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Active Chat Feed -->
+                        <div class="md:col-span-8 lg:col-span-8 flex flex-col justify-between m3-surface-lowest relative">
+                            <!-- Dialog Header -->
+                            <div class="px-4 py-2.5 border-b m3-border-variant flex items-center justify-between m3-surface-container/60">
+                                <div class="flex items-center gap-2.5">
+                                    <div id="activeChatAvatar" class="w-8 h-8 rounded-full m3-primary flex items-center justify-center font-bold text-xs">JD</div>
+                                    <div>
+                                        <div class="flex items-center gap-1.5">
+                                            <span id="activeChatTitle" class="font-semibold text-[13px]">JunDevX · Dev</span>
+                                            <span id="activeChatPremiumBadge" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold m3-tertiary-container">
+                                                ★ Premium
+                                            </span>
+                                        </div>
+                                        <p id="activeChatSub" class="text-[11px] m3-text-variant">в сети · SQLite сессия активна</p>
+                                    </div>
+                                </div>
+                                <span class="text-[11px] font-mono-code m3-text-variant hidden sm:inline">13px · 18px bubbles</span>
+                            </div>
+
+                            <!-- Messages Stream (18px rounded bubbles, 13px font) -->
+                            <div id="mockupMessages" class="p-4 space-y-2.5 overflow-y-auto thin-scroll max-h-[300px] min-h-[270px] flex flex-col">
+                                <!-- Filled dynamically by JS -->
+                            </div>
+
+                            <!-- Message Input Bar (Enter to send, Shift+Enter newline) -->
+                            <div class="p-3 border-t m3-border-variant m3-surface-low flex items-center gap-2">
+                                <input id="mockupMsgInput" type="text"
+                                       onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); sendMockupMessage(); }"
+                                       placeholder="Написать сообщение (Enter — отправить)..."
+                                       class="flex-1 px-4 py-2 rounded-full text-[13px] m3-surface-lowest border m3-border-variant focus:outline-none">
+                                <button onclick="sendMockupMessage()" aria-label="Отправить"
+                                        class="ripple-btn w-9 h-9 rounded-full m3-primary flex items-center justify-center shrink-0 shadow-sm">
+                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                        <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                                    </svg>
+                                </button>
+                            </div>
+
+                            <!-- Slide-out Settings Drawer inside Mockup -->
+                            <div id="mockupSettingsDrawer" class="hidden absolute inset-y-0 right-0 w-full sm:w-80 m3-surface-container border-l m3-border-variant p-4 shadow-xl z-20 flex flex-col justify-between msg-bubble-anim">
+                                <div class="space-y-4">
+                                    <div class="flex items-center justify-between border-b m3-border-variant pb-2.5">
+                                        <span class="font-bold text-sm">Настройки MacGram</span>
+                                        <button onclick="toggleMockupSettings()" class="w-7 h-7 rounded-full m3-surface-highest flex items-center justify-center text-xs">✕</button>
+                                    </div>
+                                    <div class="space-y-2 text-[12px]">
+                                        <div class="p-3 rounded-[18px] m3-surface-lowest space-y-1">
+                                            <div class="font-semibold flex items-center justify-between">
+                                        <div class="p-3 rounded-[18px] m3-surface-lowest space-y-1.5">
+                                            <div class="font-semibold">Импорт тем Telegram</div>
+                                            <p class="m3-text-variant text-[11px]">Поддержка <code class="font-mono-code">.attheme</code>, <code class="font-mono-code">.tdesktop-theme</code>, <code class="font-mono-code">tg://theme/...</code> и base64:</p>
+                                            <div class="flex flex-wrap gap-1 pt-0.5">
+                                                <button onclick="setMockupTheme('glass')" class="px-2.5 py-1 rounded-full text-[10px] font-semibold m3-primary-container">Системная</button>
+                                                <button onclick="setMockupTheme('attheme')" class="px-2.5 py-1 rounded-full text-[10px] font-medium m3-surface-high">.attheme</button>
+                                                <button onclick="setMockupTheme('tdesktop')" class="px-2.5 py-1 rounded-full text-[10px] font-medium m3-surface-high">.tdesktop</button>
+                                            </div>
+                                        </div>
+                                        <div class="p-3 rounded-[18px] m3-surface-lowest space-y-1">
+                                            <div class="font-semibold">Статус аккаунта</div>
+                                            <p class="m3-text-variant text-[11px]">Telegram Premium активен · Сессия в SQLite</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="pt-3 border-t m3-border-variant flex items-center justify-between text-[11px] font-mono-code m3-text-variant">
+                                    <span>build: NIGHTLY 0.0.3</span>
+                                    <a href="https://github.com/JunDevX/MacGram" target="_blank" class="m3-text-primary underline">GitHub ↗</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================================================================
+             2. BENTO GRID FEATURES (MATERIAL YOU 3 TONAL CARDS)
+             ========================================================================== -->
+        <section id="features" class="space-y-10">
+            <div class="max-w-3xl space-y-3 reveal-item">
+                <span class="inline-block px-3.5 py-1 rounded-full text-xs font-semibold m3-secondary-container">Возможности</span>
+                <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Продуман до каждого пикселя и байта</h2>
+                <p class="m3-text-variant text-base">Сочетание выразительного интерфейса в духе macOS и нативного бэкенда на Rust без тяжеловесного Electron.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <!-- Card 1: Smooth Animations -->
+                <div class="reveal-item m3-bento-card rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-3">
+                    <div class="w-12 h-12 rounded-2xl m3-primary-container flex items-center justify-center">
+                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3v4M3 5h4M6 17v4M4 19h4M13 3l2 4 4 2-4 2-2 4-2-4-4-2 4-2 2-4z"/></svg>
+                    </div>
+                    <h3 class="text-lg font-bold">Плавные пружинные анимации</h3>
+                    <p class="text-sm m3-text-variant leading-relaxed">
+                        Пружинное появление сообщений, плавное выдвижение панели настроек, плашка обновлений и отзывчивые hover-состояния с уважением к системному <code class="font-mono-code text-xs px-1.5 py-0.5 rounded m3-surface-highest">prefers-reduced-motion</code>.
+                    </p>
+                </div>
+
+                <!-- Card 2: macOS Aesthetic -->
+                <div class="reveal-item m3-bento-card rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-3">
+                    <div class="w-12 h-12 rounded-2xl m3-secondary-container flex items-center justify-center">
+                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M9 3v18"/></svg>
+                    </div>
+                    <h3 class="text-lg font-bold">macOS-эстетика и геометрия</h3>
+                    <p class="text-sm m3-text-variant leading-relaxed">
+                        Узкая панель чатов, стеклянные поверхности, компактный базовый шрифт <strong>13px</strong> (SF Pro / Segoe UI), пузыри сообщений со скруглением <strong>18px</strong>, карточки 16–26px и капсульные кнопки.
+                    </p>
+                </div>
+
+                <!-- Card 3: Auth & 2FA -->
+                <div class="reveal-item m3-bento-card rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-3">
+                    <div class="w-12 h-12 rounded-2xl m3-tertiary-container flex items-center justify-center">
+                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    </div>
+                    <h3 class="text-lg font-bold">Авторизация, 2FA и API ID</h3>
+                    <p class="text-sm m3-text-variant leading-relaxed">
+                        Вход по номеру телефона, коду подтверждения и облачному паролю (2FA). Встроенные <code class="font-mono-code text-xs">api_id</code>/<code class="font-mono-code text-xs">api_hash</code> работают сразу; свои ключи сохраняются в <code class="font-mono-code text-xs">settings.json</code>, а сессия — в SQLite.
+                    </p>
+                </div>
+
+                <!-- Card 4: Chats & Messages -->
+                <div class="reveal-item m3-bento-card rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-3">
+                    <div class="w-12 h-12 rounded-2xl m3-primary-container flex items-center justify-center">
+                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                    </div>
+                    <h3 class="text-lg font-bold">Удобные чаты и ввод</h3>
+                    <p class="text-sm m3-text-variant leading-relaxed">
+                        Диалоги с аватарами, закреплениями, счётчиками непрочитанных и поиском. Автоотметка прочтения, отправка по <kbd class="px-1.5 py-0.5 text-xs rounded m3-surface-highest">Enter</kbd>, перенос строки по <kbd class="px-1.5 py-0.5 text-xs rounded m3-surface-highest">Shift+Enter</kbd> и автоувеличение поля ввода.
+                    </p>
+                </div>
+
+                <!-- Card 5: Media & Cache -->
+                <div class="reveal-item m3-bento-card rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-3">
+                    <div class="w-12 h-12 rounded-2xl m3-secondary-container flex items-center justify-center">
+                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                    </div>
+                    <h3 class="text-lg font-bold">Медиа и локальный кэш</h3>
+                    <p class="text-sm m3-text-variant leading-relaxed">
+                        Фотографии и WebP-стикеры отображаются прямо в ленте диалога. Документы и видеофайлы кэшируются в папке данных приложения и безопасно открываются системным плеером.
+                    </p>
+                </div>
+
+                <!-- Card 6: Telegram Premium -->
+                <div class="reveal-item m3-bento-card rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-3">
+                    <div class="w-12 h-12 rounded-2xl m3-tertiary-container flex items-center justify-center">
+                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                    </div>
+                    <h3 class="text-lg font-bold">Поддержка Telegram Premium</h3>
+                    <p class="text-sm m3-text-variant leading-relaxed">
+                        Распознавание и отображение статуса Telegram Premium в списке чатов, в шапке активного диалога и в настройках профиля с фирменным аккуратным бейджем.
+                    </p>
+                </div>
+
+                <!-- Card 7: Proxies -->
+                <div class="reveal-item m3-bento-card rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-3">
+                    <div class="w-12 h-12 rounded-2xl m3-primary-container flex items-center justify-center">
+                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                    </div>
+                    <h3 class="text-lg font-bold">Прокси SOCKS5 и MTProxy</h3>
+                    <p class="text-sm m3-text-variant leading-relaxed">
+                        Гибкое подключение через SOCKS5-сервер или локальный MTProxy-мост (указание host, port и секретного ключа) доступно прямо на экране авторизации до входа в аккаунт.
+                    </p>
+                </div>
+
+                <!-- Card 8: Themes -->
+                <div class="reveal-item m3-bento-card rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-3">
+                    <div class="w-12 h-12 rounded-2xl m3-secondary-container flex items-center justify-center">
+                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+                    </div>
+                    <h3 class="text-lg font-bold">Темы и импорт палитр</h3>
+                    <p class="text-sm m3-text-variant leading-relaxed">
+                        Светлая, тёмная и системная темы оформления, а также полноценный импорт кастомных тем Telegram: <code class="font-mono-code text-xs">.attheme</code>, <code class="font-mono-code text-xs">.tdesktop-theme</code>, ссылки <code class="font-mono-code text-xs">tg://theme/...</code> и строки <code class="font-mono-code text-xs">base64</code>.
+                    </p>
+                </div>
+
+                <!-- Card 9: Auto Updater -->
+                <div class="reveal-item m3-bento-card rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-3">
+                    <div class="w-12 h-12 rounded-2xl m3-tertiary-container flex items-center justify-center">
+                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                    </div>
+                    <h3 class="text-lg font-bold">Умный механизм обновлений</h3>
+                    <p class="text-sm m3-text-variant leading-relaxed">
+                        Клиент сверяет <code class="font-mono-code text-xs">CARGO_PKG_VERSION</code> с GitHub Releases API, показывает плашку над чатами, сам подбирает ассет (<code class="font-mono-code text-xs">.exe</code>, <code class="font-mono-code text-xs">.dmg</code>, <code class="font-mono-code text-xs">.AppImage</code>) и запускает установщик.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================================================================
+             3. ARCHITECTURE & SECURITY (INTERACTIVE FILE TREE + RUST STACK)
+             ========================================================================== -->
+        <section id="architecture" class="space-y-10">
+            <div class="max-w-3xl space-y-3 reveal-item">
+                <span class="inline-block px-3.5 py-1 rounded-full text-xs font-semibold m3-primary-container">Архитектура и Безопасность</span>
+                <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Чистый Rust под капотом</h2>
+                <p class="m3-text-variant text-base">
+                    Стек: <strong>Rust</strong>, <strong>Tauri 2</strong>, <strong>grammers 0.12</strong> (чистый Rust MTProto), <strong>tokio</strong>, <strong>reqwest</strong>, <strong>React 18</strong>, <strong>Vite 6</strong>, <strong>TypeScript 5</strong>.
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <!-- Interactive Project Tree Card -->
+                <div class="lg:col-span-7 reveal-item rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-4">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-bold">Интерактивная структура репозитория</span>
+                        <span class="text-xs m3-text-variant">Нажмите на файл для описания</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- Tree List -->
+                        <div class="rounded-[20px] p-3.5 m3-surface-lowest border m3-border-variant font-mono-code text-xs space-y-1">
+                            <div class="font-bold m3-text-primary py-1">📁 src/ <span class="text-[10px] font-normal opacity-75">(React + TS)</span></div>
+                            <button onclick="inspectFile('components')" class="tree-btn w-full text-left px-2.5 py-1.5 rounded-xl m3-secondary-container font-medium transition-all">├── components/</button>
+                            <button onclick="inspectFile('api')" class="tree-btn w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-all">├── api.ts</button>
+                            <button onclick="inspectFile('theme')" class="tree-btn w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-all">├── theme.ts</button>
+                            <button onclick="inspectFile('styles')" class="tree-btn w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-all">└── styles.css</button>
+
+                            <div class="font-bold m3-text-primary pt-2 pb-1">🦀 src-tauri/ <span class="text-[10px] font-normal opacity-75">(Rust Core)</span></div>
+                            <button onclick="inspectFile('main')" class="tree-btn w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-all">├── src/main.rs</button>
+                            <button onclick="inspectFile('telegram')" class="tree-btn w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-all">├── src/telegram.rs</button>
+                            <button onclick="inspectFile('updater')" class="tree-btn w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-all">├── src/updater.rs</button>
+                            <button onclick="inspectFile('settings')" class="tree-btn w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-all">├── src/settings.rs</button>
+                            <button onclick="inspectFile('models')" class="tree-btn w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-all">├── src/models.rs</button>
+                            <button onclick="inspectFile('conf')" class="tree-btn w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-all">└── tauri.conf.json</button>
+                        </div>
+
+                        <!-- Inspector Panel -->
+                        <div class="rounded-[20px] p-5 m3-surface-high border m3-border-variant flex flex-col justify-between space-y-4">
+                            <div class="space-y-2.5">
+                                <span id="inspectorBadge" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-mono-code font-semibold m3-primary-container">Frontend UI</span>
+                                <h4 id="inspectorTitle" class="font-mono-code font-bold text-base">src/components/</h4>
+                                <p id="inspectorDesc" class="text-sm m3-text-variant leading-relaxed">
+                                    Модульные UI-компоненты интерфейса на React 18 + TypeScript 5: кастомный заголовок окна без рамок (TitleBar), узкая боковая панель диалогов (Sidebar), лента сообщений и выдвижная панель настроек.
+                                </p>
+                            </div>
+                            <div class="pt-3 border-t m3-border-variant text-xs font-mono-code m3-text-variant">
+                                Связь с Rust: строго типизированные Tauri <span class="m3-text-primary">invoke</span>-команды
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Security Guarantees Card -->
+                <div class="lg:col-span-5 reveal-item rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-2xl m3-tertiary-container flex items-center justify-center shrink-0">
+                            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold">Изоляция и безопасность</h3>
+                            <p class="text-xs m3-text-variant">Zero Node.js в рантайме</p>
+                        </div>
+                    </div>
+
+                    <ul class="space-y-3 text-sm">
+                        <li class="flex items-start gap-2.5 p-3 rounded-[18px] m3-surface-lowest">
+                            <span class="m3-text-primary font-bold mt-0.5">✓</span>
+                            <span>Фронтенд общается с Rust только через типизированные <code class="font-mono-code text-xs">invoke</code>-команды; Node.js и произвольный доступ к ФС из webview полностью отсутствуют.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5 p-3 rounded-[18px] m3-surface-lowest">
+                            <span class="m3-text-primary font-bold mt-0.5">✓</span>
+                            <span>Авторизационная сессия надёжно хранится в локальной базе <strong>SQLite</strong> в папке данных приложения.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5 p-3 rounded-[18px] m3-surface-lowest">
+                            <span class="m3-text-primary font-bold mt-0.5">✓</span>
+                            <span>Внешние ссылки разрешены строго по схемам <code class="font-mono-code text-xs">https://</code> и <code class="font-mono-code text-xs">tg://</code>.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5 p-3 rounded-[18px] m3-surface-lowest">
+                            <span class="m3-text-primary font-bold mt-0.5">✓</span>
+                            <span>Медиа отдаётся через asset-протокол Tauri с ограниченной областью <code class="font-mono-code text-xs">$APPDATA/**</code>; имена файлов санитизируются, а вложения открываются системным приложением без исполнения внутри клиента.</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================================================================
+             4. ROADMAP & NIGHTLY 0.0.3 STATUS
+             ========================================================================== -->
+        <section id="roadmap" class="space-y-10">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 reveal-item">
+                <div class="space-y-3 max-w-2xl">
+                    <span class="inline-block px-3.5 py-1 rounded-full text-xs font-semibold m3-tertiary-container">Прозрачная разработка</span>
+                    <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Roadmap и статус NIGHTLY 0.0.3</h2>
+                    <p class="m3-text-variant text-base">Актуальный прогресс развития клиента согласно репозиторию JunDevX/MacGram.</p>
+                </div>
+                <!-- M3 Progress Pill -->
+                <div class="p-4 rounded-[22px] m3-surface-container border m3-border-variant min-w-[240px] space-y-2">
+                    <div class="flex items-center justify-between text-xs font-semibold">
+                        <span>Прогресс Roadmap</span>
+                        <span class="font-mono-code m3-text-primary">3 / 7 готово</span>
+                    </div>
+                    <div class="w-full h-2.5 rounded-full m3-surface-highest overflow-hidden">
+                        <div class="h-full rounded-full m3-primary" style="width: 43%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Completed Roadmap Items -->
+                <div class="reveal-item rounded-[28px] p-6 sm:p-7 m3-surface-container border m3-border-variant space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-lg font-bold flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                            Уже реализовано в Roadmap
+                        </h3>
+                        <span class="px-3 py-1 rounded-full text-xs font-semibold m3-primary-container">Done</span>
+                    </div>
+                    <div class="space-y-2.5">
+                        <div class="flex items-center gap-3 p-3.5 rounded-[18px] m3-surface-lowest border m3-border-variant">
+                            <span class="w-6 h-6 rounded-full m3-primary flex items-center justify-center text-xs font-bold shrink-0">✓</span>
+                            <span class="text-sm font-medium">Бесконечная прокрутка истории и поиск</span>
+                        </div>
+                        <div class="flex items-center gap-3 p-3.5 rounded-[18px] m3-surface-lowest border m3-border-variant">
+                            <span class="w-6 h-6 rounded-full m3-primary flex items-center justify-center text-xs font-bold shrink-0">✓</span>
+                            <span class="text-sm font-medium">Ответы, пересылка и реакции на сообщения</span>
+                        </div>
+                        <div class="flex items-center gap-3 p-3.5 rounded-[18px] m3-surface-lowest border m3-border-variant">
+                            <span class="w-6 h-6 rounded-full m3-primary flex items-center justify-center text-xs font-bold shrink-0">✓</span>
+                            <span class="text-sm font-medium">Подпись сборок</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Planned / Active Development Items -->
+                <div class="reveal-item rounded-[28px] p-6 sm:p-7 m3-surface-container border m3-border-variant space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-lg font-bold flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-amber-500"></span>
+                            В активной разработке
+                        </h3>
+                        <span class="px-3 py-1 rounded-full text-xs font-semibold m3-secondary-container">Next Up</span>
+                    </div>
+                    <div class="space-y-2.5">
+                        <div class="flex items-center gap-3 p-3.5 rounded-[18px] m3-surface-lowest border m3-border-variant">
+                            <span class="w-6 h-6 rounded-full m3-surface-high border m3-border-variant flex items-center justify-center text-xs shrink-0">○</span>
+                            <span class="text-sm">Отправка файлов и drag &amp; drop в окно чата</span>
+                        </div>
+                        <div class="flex items-center gap-3 p-3.5 rounded-[18px] m3-surface-lowest border m3-border-variant">
+                            <span class="w-6 h-6 rounded-full m3-surface-high border m3-border-variant flex items-center justify-center text-xs shrink-0">○</span>
+                            <span class="text-sm">Встроенный плеер для видео и голосовых сообщений</span>
+                        </div>
+                        <div class="flex items-center gap-3 p-3.5 rounded-[18px] m3-surface-lowest border m3-border-variant">
+                            <span class="w-6 h-6 rounded-full m3-surface-high border m3-border-variant flex items-center justify-center text-xs shrink-0">○</span>
+                            <span class="text-sm">Lottie-рендер анимированных TGS-стикеров и премиум-эмодзи</span>
+                        </div>
+                        <div class="flex items-center gap-3 p-3.5 rounded-[18px] m3-surface-lowest border m3-border-variant">
+                            <span class="w-6 h-6 rounded-full m3-surface-high border m3-border-variant flex items-center justify-center text-xs shrink-0">○</span>
+                            <span class="text-sm">Системные уведомления и иконка в трее</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==========================================================================
+             5. DOWNLOAD & INSTALLATION (WINDOWS / MACOS / LINUX + BUILD FROM SOURCE)
+             ========================================================================== -->
+        <section id="download" class="space-y-10">
+            <div class="text-center max-w-3xl mx-auto space-y-3 reveal-item">
+                <span class="inline-block px-3.5 py-1 rounded-full text-xs font-semibold m3-primary-container">Загрузка и сборка</span>
+                <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Установите MacGram на ваш ПК</h2>
+                <p class="m3-text-variant text-base">Готовые сборки публикуются в GitHub Releases для всех трёх десктопных ОС.</p>
+            </div>
+
+            <div class="reveal-item max-w-4xl mx-auto rounded-[28px] p-5 sm:p-8 m3-surface-container border m3-border-variant space-y-6">
+                
+                <!-- M3 Segmented Button Group for OS Selection -->
+                <div class="flex justify-center">
+                    <div class="inline-flex p-1.5 rounded-full m3-surface-highest border m3-border-variant gap-1" role="tablist">
+                        <button onclick="switchOsTab('windows')" id="tab-windows" class="os-tab ripple-btn px-5 sm:px-7 py-2.5 rounded-full text-xs sm:text-sm font-semibold m3-primary shadow-sm transition-all">
+                            Windows
+                        </button>
+                        <button onclick="switchOsTab('macos')" id="tab-macos" class="os-tab ripple-btn px-5 sm:px-7 py-2.5 rounded-full text-xs sm:text-sm font-medium hover:bg-black/5 dark:hover:bg-white/5 transition-all">
+                            macOS 13+
+                        </button>
+                        <button onclick="switchOsTab('linux')" id="tab-linux" class="os-tab ripple-btn px-5 sm:px-7 py-2.5 rounded-full text-xs sm:text-sm font-medium hover:bg-black/5 dark:hover:bg-white/5 transition-all">
+                            Linux
+                        </button>
+                    </div>
+                </div>
+
+                <!-- OS Panel: Windows -->
+                <div id="panel-windows" class="os-panel space-y-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-[22px] m3-surface-lowest border m3-border-variant">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2">
+                                <h3 class="font-bold text-lg">Установщик NSIS для Windows (x64)</h3>
+                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono-code m3-secondary-container">WebView2</span>
+                            </div>
+                            <p class="font-mono-code text-xs m3-text-variant">MacGram_&lt;version&gt;_x64-setup.exe</p>
+                        </div>
+                        <a href="https://github.com/JunDevX/MacGram/releases" target="_blank" rel="noopener noreferrer"
+                           class="ripple-btn inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-sm font-semibold m3-primary shrink-0">
+                            <span>Скачать .exe</span>
+                            <span>↗</span>
+                        </a>
+                    </div>
+                    <div class="p-4 rounded-[20px] m3-tertiary-container/60 border m3-border-variant text-xs sm:text-sm leading-relaxed">
+                        <strong>Примечание для неподписанных NIGHTLY-сборок:</strong> При появлении окна Windows SmartScreen нажмите <em>«Подробнее» → «Выполнить в любом случае»</em>.
+                    </div>
+                </div>
+
+                <!-- OS Panel: macOS -->
+                <div id="panel-macos" class="os-panel hidden space-y-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-[22px] m3-surface-lowest border m3-border-variant">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2">
+                                <h3 class="font-bold text-lg">Образ диска DMG для macOS (13.0+)</h3>
+                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono-code m3-secondary-container">Apple Silicon &amp; Intel</span>
+                            </div>
+                            <p class="font-mono-code text-xs m3-text-variant">MacGram_&lt;version&gt;_&lt;arch&gt;.dmg</p>
+                        </div>
+                        <a href="https://github.com/JunDevX/MacGram/releases" target="_blank" rel="noopener noreferrer"
+                           class="ripple-btn inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-sm font-semibold m3-primary shrink-0">
+                            <span>Скачать .dmg</span>
+                            <span>↗</span>
+                        </a>
+                    </div>
+                    <div class="p-4 rounded-[20px] m3-surface-lowest border m3-border-variant space-y-2.5 text-xs sm:text-sm">
+                        <p>Перетащите приложение в <strong>«Программы»</strong> и разрешите запуск в <em>«Системных настройках → Конфиденциальность и безопасность»</em>, либо выполните в Терминале:</p>
+                        <div class="flex items-center justify-between gap-2 p-3 rounded-xl m3-surface-high font-mono-code text-xs">
+                            <code id="macQuarantineCmd" class="overflow-x-auto">xattr -dr com.apple.quarantine /Applications/MacGram.app</code>
+                            <button onclick="copyCommand('macQuarantineCmd', this)" class="px-3 py-1.5 rounded-full m3-primary-container font-sans font-semibold text-xs shrink-0 hover:opacity-90">
+                                Копировать
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- OS Panel: Linux -->
+                <div id="panel-linux" class="os-panel hidden space-y-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-[22px] m3-surface-lowest border m3-border-variant">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2">
+                                <h3 class="font-bold text-lg">Портативный пакет AppImage (amd64)</h3>
+                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono-code m3-secondary-container">Ubuntu 22.04+</span>
+                            </div>
+                            <p class="font-mono-code text-xs m3-text-variant">MacGram_&lt;version&gt;_amd64.AppImage</p>
+                        </div>
+                        <a href="https://github.com/JunDevX/MacGram/releases" target="_blank" rel="noopener noreferrer"
+                           class="ripple-btn inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-sm font-semibold m3-primary shrink-0">
+                            <span>Скачать .AppImage</span>
+                            <span>↗</span>
+                        </a>
+                    </div>
+                    <div class="p-4 rounded-[20px] m3-surface-lowest border m3-border-variant space-y-2 text-xs sm:text-sm">
+                        <p class="font-semibold">Системные зависимости для запуска и сборки на Linux:</p>
+                        <div class="flex flex-wrap gap-1.5 font-mono-code text-xs pt-1">
+                            <span class="px-2.5 py-1 rounded-lg m3-surface-high">libwebkit2gtk-4.1-dev</span>
+                            <span class="px-2.5 py-1 rounded-lg m3-surface-high">libappindicator3-dev</span>
+                            <span class="px-2.5 py-1 rounded-lg m3-surface-high">librsvg2-dev</span>
+                            <span class="px-2.5 py-1 rounded-lg m3-surface-high">patchelf</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Developer Build Accordion -->
+                <div class="pt-2 border-t m3-border-variant">
+                    <button onclick="toggleDevAccordion()" class="w-full flex items-center justify-between py-2 text-left font-semibold text-sm hover:opacity-80">
+                        <span class="flex items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono-code m3-secondary-container">DEV</span>
+                            <span>Сборка из исходников (Node.js 20+, Rust 1.85+) и GitHub Actions</span>
+                        </span>
+                        <span id="devAccordionIcon" class="text-lg transition-transform duration-300">+</span>
+                    </button>
+                    <div id="devAccordionBody" class="hidden pt-3 space-y-3">
+                        <div class="p-4 rounded-[20px] m3-surface-lowest border m3-border-variant font-mono-code text-xs space-y-1.5 relative">
+                            <button onclick="copyCommand('devBuildCommands', this)" class="absolute top-3 right-3 px-3 py-1 rounded-full m3-primary-container font-sans font-semibold text-[11px]">
+                                Копировать
+                            </button>
+                            <pre id="devBuildCommands" class="overflow-x-auto leading-relaxed">npm install
+npm run tauri:dev       # запуск приложения в режиме разработки
+npm run typecheck       # проверка типов TypeScript 5
+npm run build           # сборка фронтенда Vite 6
+npm run tauri:build     # локальная сборка нативного пакета</pre>
+                        </div>
+                        <p class="text-xs m3-text-variant leading-relaxed">
+                            Также поддерживается облачная сборка без локального ПК через <code class="font-mono-code">.github/workflows/build.yml</code> на раннерах <code class="font-mono-code">windows-latest</code>, <code class="font-mono-code">macos-latest</code> и <code class="font-mono-code">ubuntu-22.04</code> с автоматической публикацией артефактов при пуше тега <code class="font-mono-code">v*</code>.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==========================================================================
+         6. FOOTER (GPL-3.0 & LEGAL DISCLAIMER)
+         ========================================================================== -->
+    <footer class="border-t m3-border-variant m3-surface-low py-10 px-4 sm:px-6">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 text-xs sm:text-sm m3-text-variant">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full m3-primary flex items-center justify-center font-bold text-xs">M</div>
+                <div>
+                    <p class="font-semibold text-[var(--md-sys-color-on-surface)]">MacGram by JunDevX · Лицензия GPL-3.0</p>
+                    <p class="text-xs mt-0.5">Проект не связан с Telegram Messenger LLP. «Telegram» — товарный знак своего правообладателя.</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <a href="https://github.com/JunDevX/MacGram" target="_blank" rel="noopener noreferrer" class="font-medium hover:underline m3-text-primary">Репозиторий GitHub</a>
+                <a href="https://github.com/JunDevX/MacGram/releases" target="_blank" rel="noopener noreferrer" class="font-medium hover:underline m3-text-primary">Releases</a>
+                <a href="https://github.com/JunDevX/MacGram/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" class="font-medium hover:underline m3-text-primary">LICENSE (GPL-3.0)</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ==========================================================================
+         JAVASCRIPT: OS THEME SYNC, RIPPLES, MOCKUP & INSPECTOR
+         ========================================================================== -->
+    <script>
+        // 1. Automatic OS Theme Synchronization (Light / Dark)
+        const osDarkMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+        function syncOsTheme(e) {
+            const isDark = e.matches;
+            document.documentElement.classList.toggle('dark', isDark);
+            const label = document.getElementById('osThemeLabel');
+            if (label) {
+                label.textContent = isDark ? 'Тема ОС: Тёмная' : 'Тема ОС: Светлая';
+            }
+        }
+
+        // Initial sync and live listener for OS appearance changes
+        syncOsTheme(osDarkMediaQuery);
+        osDarkMediaQuery.addEventListener('change', syncOsTheme);
+
+        // 2. Material 3 Ripple Effect on Buttons
+        document.addEventListener('click', function (e) {
+            const btn = e.target.closest('.ripple-btn');
+            if (!btn) return;
+            const circle = document.createElement('span');
+            const diameter = Math.max(btn.clientWidth, btn.clientHeight);
+            const radius = diameter / 2;
+            const rect = btn.getBoundingClientRect();
+            circle.style.width = circle.style.height = `${diameter}px`;
+            circle.style.left = `${e.clientX - rect.left - radius}px`;
+            circle.style.top = `${e.clientY - rect.top - radius}px`;
+            circle.classList.add('ripple-wave');
+            const existing = btn.querySelector('.ripple-wave');
+            if (existing) existing.remove();
+            btn.appendChild(circle);
+        });
+
+        // 3. IntersectionObserver Scroll Reveal (Material 3 Emphasized)
+        const revealObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('is-visible');
+                    revealObserver.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.1 });
+
+        document.querySelectorAll('.reveal-item').forEach(el => revealObserver.observe(el));
+
+        // 4. Interactive MacGram Client Mockup Data & Logic
+        const mockChats = [
+            {
+                title: "JunDevX · Dev",
+                avatar: "JD",
+                avatarClass: "m3-primary",
+                premium: true,
+                sub: "в сети · SQLite сессия активна",
+                messages: [
+                    { from: "them", text: "Привет! Собрал MacGram NIGHTLY 0.0.3 на Tauri 2 + grammers 0.12.", time: "11:21" },
+                    { from: "me", text: "Выглядит супер! Узкая панель чатов и скругления 18px прямо как в нативном клиенте macOS.", time: "11:22" },
+                    { from: "them", text: "Да, при этом вся криптография MTProto и кэш работают в чистом Rust без Node.js в рантайме 🚀", time: "11:24" }
+                ]
+            },
+            {
+                title: "Rust & Tauri Community",
+                avatar: "RS",
+                avatarClass: "bg-rose-700 text-white",
+                premium: false,
+                sub: "1 420 участников · 84 в сети",
+                messages: [
+                    { from: "them", text: "Кто уже тестировал SOCKS5 и локальный MTProxy-мост в MacGram?", time: "10:55" },
+                    { from: "them", text: "Настраивается прямо до входа в аккаунт, а потребление RAM всего ~45 МБ!", time: "10:58" }
+                ]
+            },
+            {
+                title: "Дизайн-система",
+                avatar: "UI",
+                avatarClass: "bg-amber-700 text-white",
+                premium: true,
+                sub: "в сети · Темы .attheme / .tdesktop-theme",
+                messages: [
+                    { from: "them", text: "Проверил импорт .attheme и ссылок tg://theme/... — цвета подхватываются мгновенно.", time: "Вчера" },
+                    { from: "me", text: "И пружинные анимации учитывают prefers-reduced-motion!", time: "Вчера" }
+                ]
+            }
+        ];
+
+        let currentChatIdx = 0;
+
+        function renderMessages() {
+            const container = document.getElementById('mockupMessages');
+            const chat = mockChats[currentChatIdx];
+            container.innerHTML = '';
+            chat.messages.forEach(msg => {
+                const isMe = msg.from === 'me';
+                const row = document.createElement('div');
+                row.className = `flex ${isMe ? 'justify-end' : 'justify-start'} msg-bubble-anim`;
+                row.innerHTML = `
+                    <div class="max-w-[80%] px-3.5 py-2 rounded-[18px] text-[13px] leading-snug shadow-xs ${isMe ? 'm3-primary rounded-br-md' : 'm3-surface-high rounded-bl-md'}">
+                        <p>${msg.text}</p>
+                        <div class="text-[10px] opacity-70 text-right mt-1">${msg.time} ${isMe ? '✓✓' : ''}</div>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function selectChat(idx) {
+            currentChatIdx = idx;
+            const chat = mockChats[idx];
+            document.getElementById('activeChatTitle').textContent = chat.title;
+            const av = document.getElementById('activeChatAvatar');
+            av.textContent = chat.avatar;
+            av.className = `w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${chat.avatarClass}`;
+            document.getElementById('activeChatSub').textContent = chat.sub;
+            document.getElementById('activeChatPremiumBadge').classList.toggle('hidden', !chat.premium);
+
+            document.querySelectorAll('.chat-row').forEach((btn, i) => {
+                if (i === idx) {
+                    btn.classList.add('m3-secondary-container');
+                    btn.classList.remove('hover:bg-black/5', 'dark:hover:bg-white/5');
+                } else {
+                    btn.classList.remove('m3-secondary-container');
+                    btn.classList.add('hover:bg-black/5', 'dark:hover:bg-white/5');
+                }
+            });
+            renderMessages();
+        }
+
+        function sendMockupMessage() {
+            const input = document.getElementById('mockupMsgInput');
+            const text = input.value.trim();
+            if (!text) return;
+            const now = new Date();
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            mockChats[currentChatIdx].messages.push({ from: 'me', text, time: timeStr });
+            input.value = '';
+            renderMessages();
+        }
+
+        function filterMockupChats() {
+            const q = document.getElementById('chatSearchInput').value.toLowerCase();
+            document.querySelectorAll('.chat-row').forEach((row, i) => {
+                const match = mockChats[i].title.toLowerCase().includes(q);
+                row.style.display = match ? 'flex' : 'none';
+            });
+        }
+
+        function toggleMockupSettings() {
+            document.getElementById('mockupSettingsDrawer').classList.toggle('hidden');
+        }
+
+        function simulateUpdate() {
+            document.getElementById('updaterActionRow').classList.add('hidden');
+            const box = document.getElementById('updaterProgressBox');
+            const bar = document.getElementById('updaterProgressBar');
+            const status = document.getElementById('updaterStatusText');
+            box.classList.remove('hidden');
+
+            let pct = 0;
+            const timer = setInterval(() => {
+                pct += 20;
+                bar.style.width = `${pct}%`;
+                if (pct < 100) {
+                    status.textContent = `Скачивание ассета... ${pct}%`;
+                } else {
+                    clearInterval(timer);
+                    status.textContent = '✓ Готово! Запуск установщика v0.0.3...';
+                }
+            }, 260);
+        }
+
+        function setMockupTheme(mode) {
+            const win = document.getElementById('macgramWindow');
+            ['mockThemeGlass', 'mockThemeAttheme', 'mockThemeTdesktop'].forEach(id => {
+                const btn = document.getElementById(id);
+                btn.className = 'px-3 py-1 rounded-full text-[11px] font-medium m3-surface-high border m3-border-variant hover:opacity-80 transition-all';
+            });
+            const activeBtnId = mode === 'glass' ? 'mockThemeGlass' : mode === 'attheme' ? 'mockThemeAttheme' : 'mockThemeTdesktop';
+            document.getElementById(activeBtnId).className = 'px-3 py-1 rounded-full text-[11px] font-semibold m3-primary-container transition-all';
+
+            if (mode === 'attheme') {
+                win.style.boxShadow = '0 24px 60px -12px rgba(166, 28, 36, 0.35)';
+                win.style.borderColor = '#C93B43';
+            } else if (mode === 'tdesktop') {
+                win.style.boxShadow = '0 24px 60px -12px rgba(115, 90, 46, 0.32)';
+                win.style.borderColor = '#B88940';
+            } else {
+                win.style.boxShadow = '';
+                win.style.borderColor = '';
+            }
+        }
+
+        // Initial render of chat messages
+        renderMessages();
+
+        // 5. Architecture File Inspector
+        const fileDetails = {
+            components: { badge: 'Frontend UI', title: 'src/components/', desc: 'Модульные UI-компоненты интерфейса на React 18 + TypeScript 5: кастомный заголовок окна без рамок (TitleBar), узкая боковая панель диалогов (Sidebar), лента сообщений и выдвижная панель настроек.' },
+            api: { badge: 'IPC Bridge', title: 'src/api.ts', desc: 'Типизированные invoke-обёртки над Tauri 2 IPC для безопасного вызова Rust-команд авторизации, получения диалогов, отправки сообщений и проверки обновлений.' },
+            theme: { badge: 'Theming Engine', title: 'src/theme.ts', desc: 'Движок тем оформления: светлая, тёмная, системная, а также парсер и импорт файлов .attheme, .tdesktop-theme, ссылок tg://theme/... и строк base64.' },
+            styles: { badge: 'Design System', title: 'src/styles.css', desc: 'Дизайн-система macOS-эстетики: стеклянные поверхности, базовый шрифт 13px, пузыри 18px, капсульные кнопки и spring-анимации с поддержкой prefers-reduced-motion.' },
+            main: { badge: 'Rust Entry', title: 'src-tauri/src/main.rs', desc: 'Точка входа Tauri 2 приложения: инициализация окна без системной рамки, регистрация обработчиков команд и управление жизненным циклом.' },
+            telegram: { badge: 'MTProto Core', title: 'src-tauri/src/telegram.rs', desc: 'Ядро работы с Telegram на базе grammers 0.12 (чистый Rust MTProto): вход по номеру и 2FA, SQLite-сессия, история диалогов, отправка сообщений, медиа и прокси SOCKS5/MTProxy.' },
+            updater: { badge: 'Auto Updater', title: 'src-tauri/src/updater.rs', desc: 'Модуль автообновлений: запрашивает GitHub Releases API через reqwest, сверяет тег с CARGO_PKG_VERSION, скачивает ассет (.exe/.dmg/.AppImage) с прогрессом и запускает установщик.' },
+            settings: { badge: 'Config & Storage', title: 'src-tauri/src/settings.rs', desc: 'Управление конфигурацией settings.json (пользовательские api_id / api_hash, параметры прокси, выбранная тема) и директорией кэша $APPDATA.' },
+            models: { badge: 'Serde Models', title: 'src-tauri/src/models.rs', desc: 'Сериализуемые структуры данных (Serde) для строго типизированного обмена данными между нативным бэкендом Rust и React-фронтендом.' },
+            conf: { badge: 'Tauri Config', title: 'src-tauri/tauri.conf.json', desc: 'Конфигурация Tauri 2: параметры окна без рамки, настройки безопасности CSP, ограничения области asset-протокола ($APPDATA/**) и правила сборки бандлов.' }
+        };
+
+        function inspectFile(key) {
+            const item = fileDetails[key];
+            if (!item) return;
+            document.getElementById('inspectorBadge').textContent = item.badge;
+            document.getElementById('inspectorTitle').textContent = item.title;
+            document.getElementById('inspectorDesc').textContent = item.desc;
+
+            document.querySelectorAll('.tree-btn').forEach(btn => {
+                btn.classList.remove('m3-secondary-container', 'font-medium');
+                btn.classList.add('hover:bg-black/5', 'dark:hover:bg-white/5');
+            });
+            event.currentTarget.classList.add('m3-secondary-container', 'font-medium');
+            event.currentTarget.classList.remove('hover:bg-black/5', 'dark:hover:bg-white/5');
+        }
+
+        // 6. OS Download Tabs & Dev Accordion
+        function switchOsTab(os) {
+            ['windows', 'macos', 'linux'].forEach(name => {
+                const tab = document.getElementById(`tab-${name}`);
+                const panel = document.getElementById(`panel-${name}`);
+                if (name === os) {
+                    tab.className = 'os-tab ripple-btn px-5 sm:px-7 py-2.5 rounded-full text-xs sm:text-sm font-semibold m3-primary shadow-sm transition-all';
+                    panel.classList.remove('hidden');
+                    panel.classList.add('msg-bubble-anim');
+                } else {
+                    tab.className = 'os-tab ripple-btn px-5 sm:px-7 py-2.5 rounded-full text-xs sm:text-sm font-medium hover:bg-black/5 dark:hover:bg-white/5 transition-all';
+                    panel.classList.add('hidden');
+                }
+            });
+        }
+
+        function toggleDevAccordion() {
+            const body = document.getElementById('devAccordionBody');
+            const icon = document.getElementById('devAccordionIcon');
+            const isHidden = body.classList.toggle('hidden');
+            icon.textContent = isHidden ? '+' : '−';
+        }
+
+        function copyCommand(elementId, btn) {
+            const text = document.getElementById(elementId).innerText;
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+
+            const orig = btn.textContent;
+            btn.textContent = 'Скопировано!';
+            setTimeout(() => { btn.textContent = orig; }, 1800);
+        }
+    </script>
+</body>
+</html>
