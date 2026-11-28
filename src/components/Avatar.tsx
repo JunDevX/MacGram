@@ -6,6 +6,7 @@ type Props = {
   title: string;
   size?: number;
   premium?: boolean;
+  online?: boolean;
   className?: string;
 };
 
@@ -22,37 +23,48 @@ function initialsOf(title: string): string {
   return (words[0][0] + words[1][0]).toUpperCase();
 }
 
-export function Avatar({ peerId, title, size = 42, premium, className }: Props) {
-  const [url, setUrl] = useState<string | null>(null);
+const cache = new Map<string, string | null>();
+
+export function Avatar({ peerId, title, size = 42, premium, online, className }: Props) {
+  const [url, setUrl] = useState<string | null>(cache.get(peerId) ?? null);
   const ref = useRef<HTMLDivElement>(null);
   const requested = useRef(false);
 
   useEffect(() => {
-    setUrl(null);
+    setUrl(cache.get(peerId) ?? null);
     requested.current = false;
   }, [peerId]);
 
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
+    if (cache.has(peerId)) {
+      setUrl(cache.get(peerId) ?? null);
+      return;
+    }
     const observer = new IntersectionObserver(
       (entries) => {
         if (!entries[0]?.isIntersecting || requested.current) return;
         requested.current = true;
         api.chats
           .avatar(peerId)
-          .then((value) => setUrl(value ? api.media.src(value) : null))
+          .then((value) => {
+            const src = value ? api.media.src(value) : null;
+            cache.set(peerId, src);
+            setUrl(src);
+          })
           .catch(() => undefined);
         observer.disconnect();
       },
-      { rootMargin: '120px' },
+      { rootMargin: '160px' },
     );
     observer.observe(element);
     return () => observer.disconnect();
   }, [peerId]);
 
   const hue = hueOf(peerId);
-  const background = `linear-gradient(145deg, hsl(${hue} 72% 64%), hsl(${(hue + 42) % 360} 68% 50%))`;
+  const background = `linear-gradient(150deg, hsl(${hue} 74% 66%), hsl(${(hue + 48) % 360} 70% 48%))`;
+  const inset = size >= 64 ? 2 : 1.5;
 
   return (
     <div
@@ -70,6 +82,17 @@ export function Avatar({ peerId, title, size = 42, premium, className }: Props) 
           ★
         </i>
       )}
+      {online && (
+        <i
+          className="avatar-online"
+          title="В сети"
+          style={{ width: Math.max(9, size * 0.26), height: Math.max(9, size * 0.26), borderWidth: inset }}
+        />
+      )}
     </div>
   );
+}
+
+export function clearAvatarCache() {
+  cache.clear();
 }

@@ -14,14 +14,16 @@ export function UpdateBanner({ info, progress, downloading, onInstall, onDismiss
   return (
     <div className="update-banner">
       <div className="update-head">
-        <span className="update-spark">✦</span>
-        <strong>Обновление клиент!</strong>
+        <span className="update-spark">
+          <Icon name="sparkles" size={14} />
+        </span>
+        <strong>Доступно обновление</strong>
         <button className="round-btn ghost tiny" onClick={onDismiss} aria-label="Скрыть">
           <Icon name="close" size={11} />
         </button>
       </div>
       <p>
-        Проект был обновлён до новой версии <b>v{info.version}</b>
+        Новая версия клиента <b>v{info.version}</b>
       </p>
       {downloading && (
         <div className="progress-track">
@@ -33,11 +35,7 @@ export function UpdateBanner({ info, progress, downloading, onInstall, onDismiss
           {downloading ? `Загрузка ${progress ?? 0}%` : 'Обновить'}
         </button>
         {info.htmlUrl && (
-          <button
-            className="pill-btn soft"
-            onClick={() => api.app.openExternal(info.htmlUrl as string)}
-            title="Открыть страницу релиза"
-          >
+          <button className="pill-btn soft" onClick={() => api.app.openExternal(info.htmlUrl as string)}>
             Релиз
           </button>
         )}

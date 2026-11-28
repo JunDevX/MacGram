@@ -1,4 +1,4 @@
-import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+﻿import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type {
   AppInfo,
@@ -8,11 +8,13 @@ import type {
   InstallResult,
   MessageItem,
   OpenResult,
+  PeerInfo,
   ReadReceipt,
   Settings,
   UpdateInfo,
   UpdateProgress,
 } from './types';
+import type { PremiumPack } from './rich';
 
 export const api = {
   app: {
@@ -44,7 +46,8 @@ export const api = {
     read: (peerId: string) => invoke<void>('mark_read', { peerId }),
     callback: (peerId: string, messageId: number, data: string) =>
       invoke<string>('click_button', { peerId, messageId, data }),
-    onNew: (callback: (message: MessageItem) => void) => listen<MessageItem>('tg-message', (event) => callback(event.payload)),
+    onNew: (callback: (message: MessageItem) => void) =>
+      listen<MessageItem>('tg-message', (event) => callback(event.payload)),
     onRead: (callback: (receipt: ReadReceipt) => void) =>
       listen<ReadReceipt>('tg-read', (event) => callback(event.payload)),
     onStatus: (callback: (status: string) => void) => listen<string>('tg-status', (event) => callback(event.payload)),
@@ -53,6 +56,9 @@ export const api = {
     url: (peerId: string, id: number) => invoke<string | null>('media_url', { peerId, messageId: id }),
     open: (peerId: string, id: number) => invoke<OpenResult>('open_media', { peerId, messageId: id }),
     src: (path: string) => convertFileSrc(path),
+  },
+  misc: {
+    packs: () => invoke<PremiumPack[]>('sticker_packs'),
   },
   settings: {
     get: () => invoke<Settings>('settings_get'),
@@ -77,8 +83,8 @@ export function formatDay(seconds: number): string {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const target = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
   const diff = Math.round((today - target) / 86_400_000);
-  if (diff === 0) return 'Сегодня';
-  if (diff === 1) return 'Вчера';
+  if (diff === 0) return 'РЎРµРіРѕРґРЅСЏ';
+  if (diff === 1) return 'Р’С‡РµСЂР°';
   return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
 }
 
@@ -94,8 +100,8 @@ export function formatListDate(seconds: number): string {
 
 export function formatSize(bytes?: number): string {
   if (!bytes) return '';
-  if (bytes < 1024) return `${bytes} Б`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} КБ`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} МБ`;
-  return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} ГБ`;
+  if (bytes < 1024) return `${bytes} Р‘`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} РљР‘`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} РњР‘`;
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} Р“Р‘`;
 }

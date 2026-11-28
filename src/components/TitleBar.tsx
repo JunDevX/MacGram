@@ -1,13 +1,18 @@
 import { api } from '../api';
+import { Avatar } from './Avatar';
 import { Icon } from './Icons';
+import type { Profile } from '../types';
 
 type Props = {
   build: string;
   onSettings: () => void;
   settingsOpen: boolean;
+  profile?: Profile;
+  onProfile: () => void;
+  unread: number;
 };
 
-export function TitleBar({ build, onSettings, settingsOpen }: Props) {
+export function TitleBar({ build, onSettings, settingsOpen, profile, onProfile, unread }: Props) {
   return (
     <header className="titlebar" data-tauri-drag-region>
       <div className="traffic">
@@ -21,11 +26,25 @@ export function TitleBar({ build, onSettings, settingsOpen }: Props) {
           <Icon name="maximize" size={8} />
         </button>
       </div>
-      <div className="titlebar-title" data-tauri-drag-region>
-        MacGram
+
+      <div className="titlebar-center" data-tauri-drag-region>
+        <div className="titlebar-brand">
+          <span className="titlebar-logo">
+            <Icon name="send" size={13} filled />
+          </span>
+          <span>MacGram</span>
+          <span className="titlebar-build">build: {build}</span>
+        </div>
       </div>
+
       <div className="titlebar-tools">
-        <span className="titlebar-build">build: {build}</span>
+        {profile && (
+          <button className="titlebar-profile" onClick={onProfile} title="Профиль">
+            <Avatar peerId={profile.id} title={profile.name} size={22} />
+            <span>{profile.name.split(' ')[0]}</span>
+            {unread > 0 && <i>{unread > 99 ? '99+' : unread}</i>}
+          </button>
+        )}
         <button
           className={`round-btn ghost${settingsOpen ? ' active' : ''}`}
           onClick={onSettings}

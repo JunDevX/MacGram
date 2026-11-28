@@ -47,6 +47,41 @@ pub struct ChatItem {
     pub premium: bool,
     pub verified: bool,
     pub read_outbox: i32,
+    pub username: Option<String>,
+    pub online: bool,
+    pub can_post: bool,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct PeerInfo {
+    pub id: String,
+    pub title: Option<String>,
+    pub kind: String,
+    pub about: Option<String>,
+    pub username: Option<String>,
+    pub participants: Option<i64>,
+    pub online: Option<i64>,
+    pub admins: Option<i64>,
+    pub banned: Option<i64>,
+    pub premium: bool,
+    pub verified: bool,
+    pub scam: bool,
+    pub fake: bool,
+    pub can_post: bool,
+    pub is_admin: bool,
+    pub linked_title: Option<String>,
+    pub linked_id: Option<String>,
+    pub target_message: Option<i32>,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct StickerPack {
+    pub id: String,
+    pub title: String,
+    pub kind: String,
+    pub count: i32,
 }
 
 #[derive(Serialize, Clone)]

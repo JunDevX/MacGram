@@ -167,6 +167,10 @@ fn main() {
             telegram::media_url,
             telegram::open_media,
             telegram::click_button,
+            telegram::peer_info,
+            telegram::resolve_peer,
+            telegram::sticker_packs,
+            telegram::send_reaction,
             updater::update_check,
             updater::update_install
         ])

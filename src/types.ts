@@ -1,5 +1,13 @@
 export type ThemeMode = 'system' | 'light' | 'dark';
 
+export type AccentId = 'green' | 'blue' | 'violet' | 'pink' | 'red' | 'orange' | 'teal' | 'mono';
+
+export type AvatarShape = 'round' | 'squircle';
+
+export type NavTab = 'chats' | 'profile' | 'settings';
+
+export type Section = NavTab | 'theme';
+
 export type TelegramTheme = {
   name: string;
   colors: Record<string, string>;
@@ -20,6 +28,27 @@ export type Settings = {
   proxy: ProxyConfig | null;
   apiId: number;
   apiHash: string;
+};
+
+export type Prefs = {
+  accent: AccentId;
+  avatarShape: AvatarShape;
+  showStories: boolean;
+  messageScale: number;
+  navOrder: NavTab[];
+  navHidden: NavTab[];
+  bio: string;
+  notifications: boolean;
+  sounds: boolean;
+  previews: boolean;
+  readReceipts: boolean;
+  onlineVisible: boolean;
+  autoDownloadPhotos: boolean;
+  hideMutedInUnread: boolean;
+  quietHours: boolean;
+  animatedStickers: boolean;
+  largeEmoji: boolean;
+  saveDrafts: boolean;
 };
 
 export type Profile = {
@@ -53,6 +82,9 @@ export type ChatItem = {
   premium: boolean;
   verified: boolean;
   readOutbox: number;
+  username?: string | null;
+  online?: boolean;
+  canPost?: boolean;
 };
 
 export type FolderItem = {
@@ -112,7 +144,26 @@ export type MessageItem = {
   buttons: BotButton[][];
 };
 
-export type Section = 'chats' | 'settings' | 'profile';
+export type PeerInfo = {
+  id: string;
+  title?: string | null;
+  kind: ChatKind;
+  about?: string | null;
+  username?: string | null;
+  participants?: number | null;
+  online?: number | null;
+  admins?: number | null;
+  banned?: number | null;
+  premium?: boolean;
+  verified?: boolean;
+  scam?: boolean;
+  fake?: boolean;
+  canPost: boolean;
+  isAdmin: boolean;
+  linkedTitle?: string | null;
+  linkedId?: string | null;
+  targetMessage?: number | null;
+};
 
 export type UpdateInfo = {
   available: boolean;

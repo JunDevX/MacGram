@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AppInfo,
   AuthState,
   ChatItem,
   FolderItem,
   MessageItem,
+  PeerInfo,
+  Profile,
   Section,
   Settings as SettingsModel,
   UpdateInfo,
@@ -12,6 +14,9 @@ import type {
 import { APP_BUILD } from './constants';
 import { api } from './api';
 import { applyTheme } from './theme';
+import { getPrefs, setPrefs, usePrefs } from './prefs';
+import { forgetBrokenZapi, trackHistory, trackMessage } from './zapi';
+import { ToastHost, toast } from './toast';
 import { TitleBar } from './components/TitleBar';
 import { Sidebar } from './components/Sidebar';
 import { BottomNav } from './components/BottomNav';
@@ -19,6 +24,9 @@ import { ChatPane } from './components/ChatPane';
 import { Login } from './components/Login';
 import { Settings } from './components/Settings';
 import { ProfilePanel } from './components/ProfilePanel';
+import { ThemeStudio } from './components/ThemeStudio';
+import { clearAvatarCache } from './components/Avatar';
+import { PeerView } from './components/PeerView';
 
 const PAGE_SIZE = 40;
 
@@ -30,7 +38,7 @@ type ChatCache = {
 function Splash() {
   return (
     <div className="splash">
-      <div className="splash-mark">✦</div>
+        <div className="splash-mark">✦</div>
       <p>MacGram</p>
       <span className="spinner" />
     </div>
@@ -38,6 +46,7 @@ function Splash() {
 }
 
 export default function App() {
+  const prefs = usePrefs();
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [settings, setSettings] = useState<SettingsModel | null>(null);
   const [auth, setAuth] = useState<AuthState>({ status: 'loading' });
@@ -55,16 +64,27 @@ export default function App() {
   const [updateDismissed, setUpdateDismissed] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
   const [network, setNetwork] = useState<'online' | 'syncing' | 'offline'>('online');
+  const [viewer, setViewer] = useState<{ info: PeerInfo; chat: ChatItem } | null>(null);
 
   const activeRef = useRef<string | null>(null);
   const loadToken = useRef(0);
   const cache = useRef(new Map<string, ChatCache>());
   const messagesRef = useRef<MessageItem[]>([]);
   const loadingMoreRef = useRef(false);
+  const authRef = useRef(auth);
+  const chatsRef = useRef<ChatItem[]>(chats);
+  const senderNames = useRef(new Map<string, string>());
 
-  const notify = useCallback((text: string) => setToast(text), []);
+  const notify = useCallback((text: string) => toast(text), []);
+
+  useEffect(() => {
+    authRef.current = auth;
+  }, [auth]);
+
+  useEffect(() => {
+    chatsRef.current = chats;
+  }, [chats]);
 
   useEffect(() => {
     messagesRef.current = messages;
@@ -80,11 +100,12 @@ export default function App() {
       const list = await api.chats.list();
       setChats(list);
       setNetwork('online');
+      if (getPrefs().notifications === false) return;
     } catch (err) {
       setNetwork('offline');
-      notify(String(err));
+      toast(String(err), 'error', 'Telegram недоступен');
     }
-  }, [notify]);
+  }, []);
 
   const refreshFolders = useCallback(async () => {
     try {
@@ -104,7 +125,7 @@ export default function App() {
     const unsubs: Array<() => void> = [];
 
     api.app.info().then(setInfo).catch(() => undefined);
-    api.settings.get().then(setSettings).catch((err) => notify(String(err)));
+    api.settings.get().then(setSettings).catch((err) => toast(String(err), 'error'));
     api.auth
       .state()
       .then((state) => {
@@ -140,6 +161,11 @@ export default function App() {
           return next;
         });
 
+        if (!message.out && message.peerId) {
+          trackMessage(message.peerId, message.date);
+          if (message.senderName) senderNames.current.set(message.senderName, message.peerId);
+        }
+
         if (isActive) {
           setMessages((prev) => {
             if (prev.some((item) => item.id === message.id)) return prev;
@@ -150,6 +176,14 @@ export default function App() {
           api.messages.read(message.peerId).catch(() => undefined);
         } else {
           cache.current.delete(message.peerId);
+          if (!message.out && getPrefs().notifications) {
+            const chat = chatsRef.current.find((item) => item.id === message.peerId);
+            const title = chat?.title ?? message.senderName ?? 'Telegram';
+            const body = getPrefs().previews
+              ? message.text || 'Новое сообщение'
+              : 'Новое сообщение';
+            toast(body.slice(0, 180), 'info', title);
+          }
         }
       })
       .then((unlisten) => {
@@ -201,39 +235,70 @@ export default function App() {
       media.removeEventListener('change', onMedia);
       unsubs.forEach((unlisten) => unlisten());
     };
-  }, [notify, refreshChats, writeCache]);
+  }, [refreshChats, writeCache]);
 
   useEffect(() => {
-    applyTheme(settings, systemDark);
-  }, [settings, systemDark]);
+    applyTheme(settings, prefs, systemDark);
+  }, [settings, prefs, systemDark]);
 
   useEffect(() => {
     if (auth.status === 'ready') {
       refreshChats();
       refreshFolders();
+      forgetBrokenZapi();
     } else {
       setChats([]);
       setFolders([]);
       setMessages([]);
       setActiveId(null);
       setSection('chats');
+      setViewer(null);
       cache.current.clear();
       activeRef.current = null;
     }
   }, [auth.status, refreshChats, refreshFolders]);
 
   useEffect(() => {
-    if (auth.status === 'ready' && auth.error) notify(auth.error);
-  }, [auth, notify]);
+    if (auth.status === 'error' && auth.error) toast(auth.error, 'error', 'Проблема с подключением');
+  }, [auth.status, auth.error]);
 
   useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 3800);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setViewer(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const openPeer = (peerInfo: PeerInfo, chat: ChatItem) => {
+    setViewer({ info: peerInfo, chat });
+  };
+
+  const resolveTarget = async (target: { tg?: number | null; username?: string | null; url: string }) => {
+    if (target.username) {
+      const known = chatsRef.current.find(
+        (chat) => chat.username && chat.username.toLowerCase() === target.username?.toLowerCase(),
+      );
+      if (known) {
+        await openChat(known.id);
+        return;
+      }
+    }
+    if (target.tg != null) {
+      const known = chatsRef.current.find((chat) => chat.id === String(target.tg));
+      if (known) {
+        await openChat(known.id);
+        return;
+      }
+    }
+    const label = target.username ? `@${target.username}` : target.tg != null ? `#${target.tg}` : target.url;
+    toast(`Ссылка «${label}» не найдена среди ваших чатов. Открою её во внешнем Telegram.`, 'info', 'Ссылка');
+    await api.app.openExternal(target.url);
+  };
 
   const openChat = async (id: string) => {
     setSection('chats');
+    setViewer(null);
     if (activeRef.current === id) return;
     activeRef.current = id;
     setActiveId(id);
@@ -247,6 +312,7 @@ export default function App() {
       setMessages(cached.items);
       setLoadingMessages(false);
       setHasMore(!cached.complete);
+      trackHistory(id, cached.items);
       api.messages.read(id).catch(() => undefined);
       return;
     }
@@ -260,8 +326,9 @@ export default function App() {
       setMessages(items);
       setHasMore(items.length >= PAGE_SIZE);
       writeCache(id, items, items.length < PAGE_SIZE);
+      trackHistory(id, items);
     } catch (err) {
-      notify(String(err));
+      toast(String(err), 'error', 'Чат не загрузился');
     } finally {
       if (loadToken.current === token) setLoadingMessages(false);
     }
@@ -287,8 +354,9 @@ export default function App() {
       const complete = page.length < PAGE_SIZE;
       setHasMore(!complete);
       writeCache(peerId, next, complete);
+      trackHistory(peerId, fresh);
     } catch (err) {
-      notify(String(err));
+      toast(String(err), 'error', 'Не удалось загрузить историю');
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);
@@ -306,18 +374,18 @@ export default function App() {
         writeCache(peerId, next, false);
         return next;
       });
+      trackMessage(peerId, message.date);
       setChats((prev) =>
         prev.map((chat) => (chat.id === peerId ? { ...chat, preview: text, date: message.date, unread: 0 } : chat)),
       );
     } catch (err) {
-      notify(String(err) || 'Сообщение не отправлено');
+      toast(String(err) || 'Сообщение не отправлено', 'error', 'Не отправлено');
     }
   };
 
   const sendFile = async (path: string) => {
     const peerId = activeRef.current;
     if (!peerId) return;
-    notify('Отправляем файл…');
     try {
       const message = await api.messages.sendMedia(peerId, path);
       setMessages((prev) => {
@@ -326,14 +394,13 @@ export default function App() {
         writeCache(peerId, next, false);
         return next;
       });
-      const preview =
-        message.media?.kind === 'photo' ? 'Фото' : message.media?.name || 'Файл';
+      const preview = message.media?.kind === 'photo' ? 'Фото' : message.media?.name || 'Файл';
       setChats((prev) =>
         prev.map((chat) => (chat.id === peerId ? { ...chat, preview, date: message.date, unread: 0 } : chat)),
       );
-      notify('Файл отправлен');
+      toast('Файл отправлен', 'success');
     } catch (err) {
-      notify(String(err) || 'Файл не отправлен');
+      toast(String(err) || 'Файл не отправлен', 'error', 'Не отправлено');
     }
   };
 
@@ -342,9 +409,9 @@ export default function App() {
     if (!peerId) return;
     try {
       const answer = await api.messages.callback(peerId, message.id, data);
-      if (answer) notify(answer);
+      if (answer) toast(answer, 'success');
     } catch (err) {
-      notify(String(err));
+      toast(String(err), 'error');
     }
   };
 
@@ -359,13 +426,18 @@ export default function App() {
         const state = await api.auth.state();
         setAuth(state);
         if (state.status === 'ready') {
+          clearAvatarCache();
           await refreshChats();
           await refreshFolders();
         }
       }
     } catch (err) {
-      notify(String(err));
+      toast(String(err), 'error', 'Настройки не сохранены');
     }
+  };
+
+  const applyThemePack = async (name: string, colors: Record<string, string>) => {
+    await saveSettings({ telegramTheme: { name, colors } });
   };
 
   const login = (phone: string, apiId: number, apiHash: string) => {
@@ -402,7 +474,6 @@ export default function App() {
   };
 
   const logout = async () => {
-    if (!window.confirm('Выйти из аккаунта на этом устройстве?')) return;
     try {
       const state = await api.auth.logout();
       setAuth(state);
@@ -412,8 +483,10 @@ export default function App() {
       setActiveId(null);
       cache.current.clear();
       activeRef.current = null;
+      clearAvatarCache();
+      toast('Вы вышли из аккаунта', 'success');
     } catch (err) {
-      notify(String(err));
+      toast(String(err), 'error', 'Не удалось выйти');
     }
   };
 
@@ -423,11 +496,11 @@ export default function App() {
     setDownloadProgress(0);
     try {
       const result = await api.update.install();
-      if (result.status === 'opened') notify('Установщик открыт. Следуйте шагам установки.');
-      else if (result.status === 'external') notify('Открыл страницу релиза — скачайте установщик вручную.');
-      else notify(result.error || 'Не удалось установить обновление');
+      if (result.status === 'opened') toast('Установщик открыт', 'success');
+      else if (result.status === 'external') toast('Открыл страницу релиза — скачайте установщик вручную', 'info');
+      else toast(result.error || 'Не удалось установить обновление', 'error');
     } catch (err) {
-      notify(String(err));
+      toast(String(err), 'error');
     } finally {
       setDownloading(false);
     }
@@ -439,17 +512,19 @@ export default function App() {
       if (value.available) {
         setUpdate(value);
         setUpdateDismissed(false);
-        notify(`Доступно обновление v${value.version}`);
+        toast(`Доступно обновление v${value.version}`, 'success', 'Обновление');
       } else {
-        notify('Установлена последняя версия');
+        toast('Установлена последняя версия', 'success');
       }
     } catch (err) {
-      notify(String(err));
+      toast(String(err), 'error', 'Проверка обновлений');
     }
   };
 
   const activeChat = useMemo(() => chats.find((chat) => chat.id === activeId) ?? null, [chats, activeId]);
   const totalUnread = useMemo(() => chats.reduce((sum, chat) => sum + chat.unread, 0), [chats]);
+  const profile: Profile | undefined = auth.profile;
+  const online = auth.status === 'ready';
 
   if (!settings) return <Splash />;
 
@@ -458,12 +533,19 @@ export default function App() {
     else setOverlaySettings((value) => !value);
   };
 
+  const setThemeMode = (mode: SettingsModel['themeMode']) => {
+    void saveSettings({ themeMode: mode });
+  };
+
   return (
-    <div className="app">
+    <div className="app" data-section={section}>
       <TitleBar
         build={info?.build ?? APP_BUILD}
         onSettings={toggleSettings}
         settingsOpen={section === 'settings' || overlaySettings}
+        profile={profile}
+        onProfile={() => setSection('profile')}
+        unread={totalUnread}
       />
 
       <main className="app-body">
@@ -477,6 +559,7 @@ export default function App() {
                     folders={folders}
                     activeId={activeId}
                     network={network}
+                    prefs={prefs}
                     update={updateDismissed ? null : update}
                     updateProgress={downloadProgress}
                     downloading={downloading}
@@ -488,23 +571,45 @@ export default function App() {
                 {section === 'settings' && (
                   <Settings
                     settings={settings}
-                    profile={auth.profile}
+                    prefs={prefs}
+                    profile={profile}
+                    online={online}
                     onSave={saveSettings}
                     onLogout={logout}
                     onClose={() => setSection('chats')}
                     onCheckUpdates={checkUpdates}
-                    onToast={notify}
+                    onOpenTheme={() => setSection('theme')}
                   />
                 )}
                 {section === 'profile' && (
                   <ProfilePanel
-                    profile={auth.profile}
+                    profile={profile}
+                    settings={settings}
+                    prefs={prefs}
+                    online={online}
                     onOpenSettings={() => setSection('settings')}
+                    onOpenTheme={() => setSection('theme')}
                     onLogout={logout}
+                    onBio={(value) => setPrefs({ bio: value })}
+                    onThemeMode={setThemeMode}
+                  />
+                )}
+                {section === 'theme' && (
+                  <ThemeStudio
+                    settings={settings}
+                    onApply={applyThemePack}
+                    onClose={() => setSection('settings')}
                   />
                 )}
               </div>
-              <BottomNav section={section} onSelect={setSection} unread={totalUnread} profile={auth.profile} />
+              <BottomNav
+                section={section}
+                onSelect={(next) => setSection(next)}
+                unread={totalUnread}
+                prefs={prefs}
+                profileName={profile?.name}
+                profileId={profile?.id}
+              />
             </aside>
 
             <ChatPane
@@ -513,15 +618,36 @@ export default function App() {
               loading={loadingMessages}
               loadingMore={loadingMore}
               hasMore={hasMore}
+              premium={Boolean(profile?.premium)}
+              myName={profile?.name ?? ''}
               onSend={sendMessage}
               onSendFile={sendFile}
               onLoadMore={loadMore}
               onBotButton={pressBotButton}
-              onToast={notify}
+              onTgLink={resolveTarget}
+              onOpenPeer={openPeer}
             />
+
+            {viewer && (
+              <PeerView
+                info={viewer.info}
+                chat={viewer.chat}
+                premium={Boolean(profile?.premium)}
+                onClose={() => setViewer(null)}
+                onOpenChat={() => openChat(viewer.chat.id)}
+                onTgLink={resolveTarget}
+              />
+            )}
           </div>
-        ) : auth.status === 'loading' ? (
-          <Splash />
+        ) : auth.status === 'loading' || auth.status === 'error' ? (
+          auth.status === 'error' ? (
+            <FetchingFailed error={auth.error} onRetry={() => {
+              setAuth({ status: 'loading' });
+              api.auth.state().then(setAuth).catch((err) => setAuth({ status: 'error', error: String(err) }));
+            }} />
+          ) : (
+            <Splash />
+          )
         ) : (
           <Login
             state={auth}
@@ -538,23 +664,43 @@ export default function App() {
             <div className="settings-overlay-panel" onClick={(event) => event.stopPropagation()}>
               <Settings
                 settings={settings}
+                prefs={prefs}
                 profile={auth.profile}
+                online={false}
                 onSave={saveSettings}
                 onLogout={logout}
                 onClose={() => setOverlaySettings(false)}
                 onCheckUpdates={checkUpdates}
-                onToast={notify}
+                onOpenTheme={() => {
+                  setOverlaySettings(false);
+                  setSection('theme');
+                }}
               />
             </div>
           </div>
         )}
-
-        {toast && (
-          <div className="toast" onClick={() => setToast(null)} role="status">
-            {toast}
-          </div>
-        )}
       </main>
+
+      <ToastHost />
+    </div>
+  );
+}
+
+function FetchingFailed({ error, onRetry }: { error?: string; onRetry: () => void }) {
+  return (
+    <div className="login">
+      <div className="login-card">
+        <div className="login-brand">
+          <div className="login-logo warn">!</div>
+          <div>
+            <h1>Не удалось подключиться</h1>
+            <p>{error ?? 'Проверьте соединение или параметры прокси'}</p>
+          </div>
+        </div>
+        <button className="pill-btn primary wide" onClick={onRetry}>
+          Повторить
+        </button>
+      </div>
     </div>
   );
 }
