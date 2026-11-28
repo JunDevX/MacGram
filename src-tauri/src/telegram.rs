@@ -610,7 +610,7 @@ pub async fn avatar(
 
     match peer.photo(true).await {
         Ok(Some(photo)) => {
-            if client.download_media(&photo, &path).await.is_ok() {
+            if matches!(client.download_media(&photo, &path).await, Ok(true)) && path.exists() {
                 Ok(Some(path.to_string_lossy().to_string()))
             } else {
                 Ok(None)
