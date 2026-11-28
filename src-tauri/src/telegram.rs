@@ -526,6 +526,9 @@ pub async fn list_folders(
         let tl::enums::DialogFilter::Filter(filter) = entry else {
             continue;
         };
+        let tl::enums::TextWithEntities::Entities(title) = filter.title else {
+            continue;
+        };
         let mut include = Vec::new();
         let mut exclude = Vec::new();
         for peer in filter.pinned_peers.into_iter().chain(filter.include_peers) {
@@ -540,7 +543,7 @@ pub async fn list_folders(
         }
         folders.push(FolderItem {
             id: filter.id,
-            title: filter.title.text,
+            title: title.text,
             emoticon: filter.emoticon,
             contacts: filter.contacts,
             non_contacts: filter.non_contacts,
@@ -956,9 +959,7 @@ fn peer_premium(peer: &Peer) -> bool {
 fn peer_verified(peer: &Peer) -> bool {
     match peer {
         Peer::User(user) => matches!(&user.raw, tl::enums::User::User(raw) if raw.verified),
-        Peer::Channel(channel) => {
-            matches!(&channel.raw, tl::enums::Channel::Channel(raw) if raw.verified)
-        }
+        Peer::Channel(channel) => channel.raw.verified,
         _ => false,
     }
 }
@@ -1039,12 +1040,13 @@ fn reply_buttons(message: &Message) -> Vec<Vec<BotButton>> {
     let Some(markup) = message.reply_markup() else {
         return Vec::new();
     };
-    let tl::enums::ReplyMarkup::ReplyInlineMarkup(rows) = markup.raw else {
+    let tl::enums::ReplyMarkup::ReplyInlineMarkup(rows) = markup else {
         return Vec::new();
     };
     rows.rows
         .into_iter()
         .map(|row| {
+            let tl::enums::KeyboardInlineButtonRow::Row(row) = row;
             row.buttons
                 .into_iter()
                 .map(|button| {
