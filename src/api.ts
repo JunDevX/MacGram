@@ -39,6 +39,7 @@ export const api = {
     send: (peerId: string, text: string) => invoke<MessageItem>('send_message', { peerId, text }),
     read: (peerId: string) => invoke<void>('mark_read', { peerId }),
     onNew: (callback: (message: MessageItem) => void) => listen<MessageItem>('tg-message', (event) => callback(event.payload)),
+    onStatus: (callback: (status: string) => void) => listen<string>('tg-status', (event) => callback(event.payload)),
   },
   media: {
     url: (peerId: string, id: number) => invoke<string | null>('media_url', { peerId, messageId: id }),

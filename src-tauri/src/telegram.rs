@@ -207,7 +207,15 @@ async fn ensure_connected(app: &AppHandle, state: &TgState) -> Result<Client, St
                     let _ = app_handle.emit("tg-message", item);
                 }
                 Ok(_) => {}
-                Err(_) => break,
+                Err(err) => {
+                    let offline = err.to_string().contains("request error")
+                        || err.to_string().contains("connection")
+                        || err.to_string().contains("Io");
+                    if offline {
+                        let _ = app_handle.emit("tg-status", "offline");
+                    }
+                    break;
+                }
             }
         }
     });
@@ -427,7 +435,13 @@ pub async fn list_chats(
     app: AppHandle,
     state: State<'_, TgState>,
 ) -> Result<Vec<ChatItem>, String> {
-    let client = ensure_connected(&app, &state).await?;
+    let client = match ensure_connected(&app, &state).await {
+        Ok(client) => client,
+        Err(err) => {
+            let _ = app.emit("tg-status", "offline");
+            return Err(err);
+        }
+    };
     let mut iter = client.iter_dialogs();
     let mut items = Vec::new();
     let mut refs = HashMap::new();

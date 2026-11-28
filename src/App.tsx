@@ -36,6 +36,7 @@ export default function App() {
   const [downloading, setDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [network, setNetwork] = useState<'online' | 'syncing' | 'offline'>('online');
 
   const activeRef = useRef<string | null>(null);
   const loadToken = useRef(0);
@@ -43,10 +44,13 @@ export default function App() {
   const notify = useCallback((text: string) => setToast(text), []);
 
   const refreshChats = useCallback(async () => {
+    setNetwork((prev) => (prev === 'offline' ? 'syncing' : prev));
     try {
       const list = await api.chats.list();
       setChats(list);
+      setNetwork('online');
     } catch (err) {
+      setNetwork('offline');
       notify(String(err));
     }
   }, [notify]);
@@ -99,6 +103,20 @@ export default function App() {
         if (activeRef.current === message.peerId) {
           setMessages((prev) => (prev.some((item) => item.id === message.id) ? prev : [...prev, message]));
           api.messages.read(message.peerId).catch(() => undefined);
+        }
+      })
+      .then((unlisten) => {
+        if (disposed) unlisten();
+        else unsubs.push(unlisten);
+      })
+      .catch(() => undefined);
+
+    api.messages
+      .onStatus((status) => {
+        if (status === 'offline') setNetwork('offline');
+        if (status === 'online') {
+          setNetwork((prev) => (prev === 'offline' ? 'syncing' : 'online'));
+          refreshChats();
         }
       })
       .then((unlisten) => {
@@ -300,6 +318,7 @@ export default function App() {
             <Sidebar
               chats={chats}
               activeId={activeId}
+              network={network}
               profile={auth.profile}
               update={updateDismissed ? null : update}
               updateProgress={downloadProgress}

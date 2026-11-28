@@ -30,6 +30,7 @@ export function Settings({ settings, profile, onSave, onLogout, onClose, onCheck
   const [kind, setKind] = useState<ProxyConfig['type']>(settings.proxy?.type ?? 'socks5');
   const [secret, setSecret] = useState(settings.proxy?.secret ?? '');
   const [proxyLink, setProxyLink] = useState('');
+  const [builder, setBuilder] = useState<Record<string, string>>({});
   const [themeLink, setThemeLink] = useState('');
   const [themeError, setThemeError] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
@@ -186,6 +187,40 @@ export function Settings({ settings, profile, onSave, onLogout, onClose, onCheck
                 </button>
               </div>
               {themeError && <p className="field-error">{themeError}</p>}
+
+              <div className="theme-builder">
+                {[
+                  ['windowBg', 'Фон'],
+                  ['sideBarBg', 'Сайдбар'],
+                  ['windowFg', 'Текст'],
+                  ['msgOutBg', 'Исходящие'],
+                  ['windowActiveTextFg', 'Акцент'],
+                ].map(([key, label]) => (
+                  <label className="field" key={key}>
+                    <span>{label}</span>
+                    <input
+                      type="color"
+                      value={builder[key] ?? '#202028'}
+                      onChange={(event) => setBuilder({ ...builder, [key]: event.target.value })}
+                    />
+                  </label>
+                ))}
+                <button
+                  className="pill-btn primary"
+                  onClick={async () => {
+                    const theme = {
+                      name: 'Своя тема',
+                      colors: Object.fromEntries(
+                        Object.entries(builder).map(([key, value]) => [key, value.replace('#', '').toUpperCase()]),
+                      ),
+                    };
+                    await onSave({ telegramTheme: theme });
+                    onToast('Своя тема применена');
+                  }}
+                >
+                  <Icon name="palette" size={14} /> Применить свою тему
+                </button>
+              </div>
             </div>
           </div>
         </div>

@@ -1,6 +1,6 @@
 [package]
 name = "macgram"
-version = "0.0.4"
+version = "0.0.5"
 description = "Telegram client with macOS aesthetics"
 authors = ["JunDevX"]
 license = "MIT"

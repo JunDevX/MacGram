@@ -8,6 +8,7 @@ import { UpdateBanner } from './UpdateBanner';
 type Props = {
   chats: ChatItem[];
   activeId: string | null;
+  network: 'online' | 'syncing' | 'offline';
   profile?: Profile;
   update: UpdateInfo | null;
   updateProgress: number | null;
@@ -22,6 +23,7 @@ type Props = {
 export function Sidebar({
   chats,
   activeId,
+  network,
   profile,
   update,
   updateProgress,
@@ -57,7 +59,7 @@ export function Sidebar({
 
       <div className="sidebar-top">
         <div className="sidebar-title">
-          <span>Чаты</span>
+          <span>{network === 'syncing' ? 'Обновляем…' : network === 'offline' ? 'Ожидание сети…' : 'Чаты'}</span>
           {totalUnread > 0 && <em>{totalUnread}</em>}
         </div>
         <label className="search-field">
@@ -97,7 +99,15 @@ export function Sidebar({
             </div>
           </button>
         ))}
-        {!filtered.length && <div className="chat-empty">Ничего не найдено</div>}
+        {!filtered.length && (
+          <div className="chat-empty">
+            {network === 'offline'
+              ? 'Нет подключения к Telegram'
+              : network === 'syncing'
+                ? 'Обновляем список чатов…'
+                : 'Ничего не найдено'}
+          </div>
+        )}
       </div>
 
       <footer className="sidebar-footer glass-nav">
