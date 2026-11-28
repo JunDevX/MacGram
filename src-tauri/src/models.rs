@@ -45,6 +45,40 @@ pub struct ChatItem {
     pub muted: bool,
     pub kind: String,
     pub premium: bool,
+    pub verified: bool,
+    pub read_outbox: i32,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderItem {
+    pub id: i32,
+    pub title: String,
+    pub emoticon: Option<String>,
+    pub contacts: bool,
+    pub non_contacts: bool,
+    pub groups: bool,
+    pub broadcasts: bool,
+    pub bots: bool,
+    pub exclude_muted: bool,
+    pub exclude_read: bool,
+    pub include_peers: Vec<String>,
+    pub exclude_peers: Vec<String>,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadReceipt {
+    pub peer_id: String,
+    pub max_id: i32,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct BotButton {
+    pub text: String,
+    pub url: Option<String>,
+    pub data: Option<String>,
 }
 
 #[derive(Serialize, Clone)]
@@ -67,6 +101,7 @@ pub struct MessageItem {
     pub sender_name: String,
     pub media: Option<MediaInfo>,
     pub service: bool,
+    pub buttons: Vec<Vec<BotButton>>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]

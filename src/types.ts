@@ -51,6 +51,28 @@ export type ChatItem = {
   muted: boolean;
   kind: ChatKind;
   premium: boolean;
+  verified: boolean;
+  readOutbox: number;
+};
+
+export type FolderItem = {
+  id: number;
+  title: string;
+  emoticon?: string | null;
+  contacts: boolean;
+  nonContacts: boolean;
+  groups: boolean;
+  broadcasts: boolean;
+  bots: boolean;
+  excludeMuted: boolean;
+  excludeRead: boolean;
+  includePeers: string[];
+  excludePeers: string[];
+};
+
+export type ReadReceipt = {
+  peerId: string;
+  maxId: number;
 };
 
 export type MediaKind =
@@ -72,6 +94,12 @@ export type MediaInfo = {
   size?: number;
 };
 
+export type BotButton = {
+  text: string;
+  url?: string | null;
+  data?: string | null;
+};
+
 export type MessageItem = {
   id: number;
   peerId: string;
@@ -81,7 +109,10 @@ export type MessageItem = {
   senderName: string;
   media: MediaInfo | null;
   service: boolean;
+  buttons: BotButton[][];
 };
+
+export type Section = 'chats' | 'settings' | 'profile';
 
 export type UpdateInfo = {
   available: boolean;

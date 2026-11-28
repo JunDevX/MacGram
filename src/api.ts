@@ -4,9 +4,11 @@ import type {
   AppInfo,
   AuthState,
   ChatItem,
+  FolderItem,
   InstallResult,
   MessageItem,
   OpenResult,
+  ReadReceipt,
   Settings,
   UpdateInfo,
   UpdateProgress,
@@ -32,13 +34,19 @@ export const api = {
   },
   chats: {
     list: () => invoke<ChatItem[]>('list_chats'),
+    folders: () => invoke<FolderItem[]>('list_folders'),
     avatar: (peerId: string) => invoke<string | null>('avatar', { peerId }),
   },
   messages: {
     list: (peerId: string, offsetId = 0) => invoke<MessageItem[]>('list_messages', { peerId, offsetId }),
     send: (peerId: string, text: string) => invoke<MessageItem>('send_message', { peerId, text }),
+    sendMedia: (peerId: string, path: string) => invoke<MessageItem>('send_media', { peerId, path }),
     read: (peerId: string) => invoke<void>('mark_read', { peerId }),
+    callback: (peerId: string, messageId: number, data: string) =>
+      invoke<string>('click_button', { peerId, messageId, data }),
     onNew: (callback: (message: MessageItem) => void) => listen<MessageItem>('tg-message', (event) => callback(event.payload)),
+    onRead: (callback: (receipt: ReadReceipt) => void) =>
+      listen<ReadReceipt>('tg-read', (event) => callback(event.payload)),
     onStatus: (callback: (status: string) => void) => listen<string>('tg-status', (event) => callback(event.payload)),
   },
   media: {

@@ -32,6 +32,15 @@ const PATHS: Record<string, string> = {
   info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5M12 8h.01',
   more: 'M6 12h.01M12 12h.01M18 12h.01',
   chat: 'M4 5h16v11H9l-5 4V5Z',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1',
+  bellOff: 'M6 8a6 6 0 0 1 9.3-5M18 9v3l2 4H7M10 20a2 2 0 0 0 4 0M3 3l18 18',
+  emoji: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8.5 10h.01M15.5 10h.01M8.5 14.5a4.5 4.5 0 0 0 7 0',
+  sticker: 'M5 3h14v10l-6 8H5V3ZM15 19v-6h6',
+  megaphone: 'M3 10v4l14 5V5L3 10ZM17 8a4 4 0 0 1 0 8M6 14v5h3',
+  compose: 'M4 20h4L19 9l-4-4L4 16v4ZM14 6l4 4',
+  checks: 'M2 13l4 4L16 7M12 16l2 2 7-8',
+  volume: 'M4 9v6h4l5 4V5L8 9H4ZM17 9a4 4 0 0 1 0 6',
+  arrowLeft: 'M19 12H5M11 6l-6 6 6 6',
 };
 
 type IconProps = {

@@ -1,14 +1,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AppInfo, AuthState, ChatItem, MessageItem, Settings as SettingsModel, UpdateInfo } from './types';
+import type {
+  AppInfo,
+  AuthState,
+  ChatItem,
+  FolderItem,
+  MessageItem,
+  Section,
+  Settings as SettingsModel,
+  UpdateInfo,
+} from './types';
 import { APP_BUILD } from './constants';
 import { api } from './api';
 import { applyTheme } from './theme';
 import { TitleBar } from './components/TitleBar';
 import { Sidebar } from './components/Sidebar';
+import { BottomNav } from './components/BottomNav';
 import { ChatPane } from './components/ChatPane';
 import { Login } from './components/Login';
 import { Settings } from './components/Settings';
 import { ProfilePanel } from './components/ProfilePanel';
+
+const PAGE_SIZE = 40;
+
+type ChatCache = {
+  items: MessageItem[];
+  complete: boolean;
+};
 
 function Splash() {
   return (
@@ -25,12 +42,15 @@ export default function App() {
   const [settings, setSettings] = useState<SettingsModel | null>(null);
   const [auth, setAuth] = useState<AuthState>({ status: 'loading' });
   const [chats, setChats] = useState<ChatItem[]>([]);
+  const [folders, setFolders] = useState<FolderItem[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
   const [systemDark, setSystemDark] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
+  const [section, setSection] = useState<Section>('chats');
+  const [overlaySettings, setOverlaySettings] = useState(false);
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [updateDismissed, setUpdateDismissed] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -40,8 +60,19 @@ export default function App() {
 
   const activeRef = useRef<string | null>(null);
   const loadToken = useRef(0);
+  const cache = useRef(new Map<string, ChatCache>());
+  const messagesRef = useRef<MessageItem[]>([]);
+  const loadingMoreRef = useRef(false);
 
   const notify = useCallback((text: string) => setToast(text), []);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  const writeCache = useCallback((peerId: string, items: MessageItem[], complete: boolean) => {
+    cache.current.set(peerId, { items, complete });
+  }, []);
 
   const refreshChats = useCallback(async () => {
     setNetwork((prev) => (prev === 'offline' ? 'syncing' : prev));
@@ -54,6 +85,14 @@ export default function App() {
       notify(String(err));
     }
   }, [notify]);
+
+  const refreshFolders = useCallback(async () => {
+    try {
+      setFolders(await api.chats.folders());
+    } catch {
+      setFolders([]);
+    }
+  }, []);
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -83,6 +122,7 @@ export default function App() {
 
     api.messages
       .onNew((message) => {
+        const isActive = activeRef.current === message.peerId;
         setChats((prev) => {
           const index = prev.findIndex((chat) => chat.id === message.peerId);
           if (index === -1) {
@@ -95,14 +135,21 @@ export default function App() {
             ...chat,
             preview: message.text || (message.media ? 'Медиа' : ''),
             date: message.date,
-            unread: message.out || activeRef.current === message.peerId ? 0 : chat.unread + 1,
+            unread: message.out || isActive ? 0 : chat.unread + 1,
           };
           return next;
         });
 
-        if (activeRef.current === message.peerId) {
-          setMessages((prev) => (prev.some((item) => item.id === message.id) ? prev : [...prev, message]));
+        if (isActive) {
+          setMessages((prev) => {
+            if (prev.some((item) => item.id === message.id)) return prev;
+            const next = [...prev, message];
+            writeCache(message.peerId, next, false);
+            return next;
+          });
           api.messages.read(message.peerId).catch(() => undefined);
+        } else {
+          cache.current.delete(message.peerId);
         }
       })
       .then((unlisten) => {
@@ -125,6 +172,22 @@ export default function App() {
       })
       .catch(() => undefined);
 
+    api.messages
+      .onRead((receipt) => {
+        setChats((prev) =>
+          prev.map((chat) =>
+            chat.id === receipt.peerId
+              ? { ...chat, readOutbox: Math.max(chat.readOutbox, receipt.maxId) }
+              : chat,
+          ),
+        );
+      })
+      .then((unlisten) => {
+        if (disposed) unlisten();
+        else unsubs.push(unlisten);
+      })
+      .catch(() => undefined);
+
     api.update
       .onProgress((progress) => setDownloadProgress(progress.percent))
       .then((unlisten) => {
@@ -138,7 +201,7 @@ export default function App() {
       media.removeEventListener('change', onMedia);
       unsubs.forEach((unlisten) => unlisten());
     };
-  }, [notify, refreshChats]);
+  }, [notify, refreshChats, writeCache]);
 
   useEffect(() => {
     applyTheme(settings, systemDark);
@@ -147,13 +210,17 @@ export default function App() {
   useEffect(() => {
     if (auth.status === 'ready') {
       refreshChats();
+      refreshFolders();
     } else {
       setChats([]);
+      setFolders([]);
       setMessages([]);
       setActiveId(null);
+      setSection('chats');
+      cache.current.clear();
       activeRef.current = null;
     }
-  }, [auth.status, refreshChats]);
+  }, [auth.status, refreshChats, refreshFolders]);
 
   useEffect(() => {
     if (auth.status === 'ready' && auth.error) notify(auth.error);
@@ -166,22 +233,33 @@ export default function App() {
   }, [toast]);
 
   const openChat = async (id: string) => {
-    if (activeRef.current === id) {
-      setSettingsOpen(false);
-      return;
-    }
+    setSection('chats');
+    if (activeRef.current === id) return;
     activeRef.current = id;
     setActiveId(id);
-    setSettingsOpen(false);
-    setMessages([]);
-    setLoadingMessages(true);
     setChats((prev) => prev.map((chat) => (chat.id === id ? { ...chat, unread: 0 } : chat)));
 
     const token = loadToken.current + 1;
     loadToken.current = token;
+
+    const cached = cache.current.get(id);
+    if (cached) {
+      setMessages(cached.items);
+      setLoadingMessages(false);
+      setHasMore(!cached.complete);
+      api.messages.read(id).catch(() => undefined);
+      return;
+    }
+
+    setMessages([]);
+    setHasMore(false);
+    setLoadingMessages(true);
     try {
       const items = await api.messages.list(id);
-      if (loadToken.current === token) setMessages(items);
+      if (loadToken.current !== token) return;
+      setMessages(items);
+      setHasMore(items.length >= PAGE_SIZE);
+      writeCache(id, items, items.length < PAGE_SIZE);
     } catch (err) {
       notify(String(err));
     } finally {
@@ -190,17 +268,83 @@ export default function App() {
     api.messages.read(id).catch(() => undefined);
   };
 
+  const loadMore = async () => {
+    const peerId = activeRef.current;
+    if (!peerId || loadingMoreRef.current) return;
+    const current = messagesRef.current;
+    const oldest = current[0]?.id;
+    if (!oldest) return;
+
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    try {
+      const page = await api.messages.list(peerId, oldest);
+      if (activeRef.current !== peerId) return;
+      const known = new Set(current.map((item) => item.id));
+      const fresh = page.filter((item) => !known.has(item.id));
+      const next = [...fresh, ...current];
+      setMessages(next);
+      const complete = page.length < PAGE_SIZE;
+      setHasMore(!complete);
+      writeCache(peerId, next, complete);
+    } catch (err) {
+      notify(String(err));
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  };
+
   const sendMessage = async (text: string) => {
     const peerId = activeRef.current;
     if (!peerId) return;
     try {
       const message = await api.messages.send(peerId, text);
-      setMessages((prev) => (prev.some((item) => item.id === message.id) ? prev : [...prev, message]));
+      setMessages((prev) => {
+        if (prev.some((item) => item.id === message.id)) return prev;
+        const next = [...prev, message];
+        writeCache(peerId, next, false);
+        return next;
+      });
       setChats((prev) =>
         prev.map((chat) => (chat.id === peerId ? { ...chat, preview: text, date: message.date, unread: 0 } : chat)),
       );
     } catch (err) {
       notify(String(err) || 'Сообщение не отправлено');
+    }
+  };
+
+  const sendFile = async (path: string) => {
+    const peerId = activeRef.current;
+    if (!peerId) return;
+    notify('Отправляем файл…');
+    try {
+      const message = await api.messages.sendMedia(peerId, path);
+      setMessages((prev) => {
+        if (prev.some((item) => item.id === message.id)) return prev;
+        const next = [...prev, message];
+        writeCache(peerId, next, false);
+        return next;
+      });
+      const preview =
+        message.media?.kind === 'photo' ? 'Фото' : message.media?.name || 'Файл';
+      setChats((prev) =>
+        prev.map((chat) => (chat.id === peerId ? { ...chat, preview, date: message.date, unread: 0 } : chat)),
+      );
+      notify('Файл отправлен');
+    } catch (err) {
+      notify(String(err) || 'Файл не отправлен');
+    }
+  };
+
+  const pressBotButton = async (message: MessageItem, data: string) => {
+    const peerId = activeRef.current;
+    if (!peerId) return;
+    try {
+      const answer = await api.messages.callback(peerId, message.id, data);
+      if (answer) notify(answer);
+    } catch (err) {
+      notify(String(err));
     }
   };
 
@@ -214,7 +358,10 @@ export default function App() {
       if ('proxy' in patch || 'apiId' in patch || 'apiHash' in patch) {
         const state = await api.auth.state();
         setAuth(state);
-        if (state.status === 'ready') await refreshChats();
+        if (state.status === 'ready') {
+          await refreshChats();
+          await refreshFolders();
+        }
       }
     } catch (err) {
       notify(String(err));
@@ -259,10 +406,11 @@ export default function App() {
     try {
       const state = await api.auth.logout();
       setAuth(state);
-      setSettingsOpen(false);
+      setSection('chats');
       setChats([]);
       setMessages([]);
       setActiveId(null);
+      cache.current.clear();
       activeRef.current = null;
     } catch (err) {
       notify(String(err));
@@ -301,45 +449,76 @@ export default function App() {
   };
 
   const activeChat = useMemo(() => chats.find((chat) => chat.id === activeId) ?? null, [chats, activeId]);
+  const totalUnread = useMemo(() => chats.reduce((sum, chat) => sum + chat.unread, 0), [chats]);
 
   if (!settings) return <Splash />;
+
+  const toggleSettings = () => {
+    if (auth.status === 'ready') setSection((prev) => (prev === 'settings' ? 'chats' : 'settings'));
+    else setOverlaySettings((value) => !value);
+  };
 
   return (
     <div className="app">
       <TitleBar
         build={info?.build ?? APP_BUILD}
-        onSettings={() => {
-          setProfileOpen(false);
-          setSettingsOpen((value) => !value);
-        }}
-        settingsOpen={settingsOpen}
+        onSettings={toggleSettings}
+        settingsOpen={section === 'settings' || overlaySettings}
       />
 
       <main className="app-body">
         {auth.status === 'ready' ? (
           <div className="workspace">
-            <Sidebar
-              chats={chats}
-              activeId={activeId}
-              network={network}
-              profile={auth.profile}
-              update={updateDismissed ? null : update}
-              updateProgress={downloadProgress}
-              downloading={downloading}
-              onSelect={openChat}
-              onSettings={() => {
-                setProfileOpen(false);
-                setSettingsOpen(true);
-              }}
-              onProfile={() => {
-                setSettingsOpen(false);
-                setProfileOpen(true);
-              }}
-              onInstall={installUpdate}
-              onDismissUpdate={() => setUpdateDismissed(true)}
+            <aside className="sidebar">
+              <div className="sidebar-body" key={section}>
+                {section === 'chats' && (
+                  <Sidebar
+                    chats={chats}
+                    folders={folders}
+                    activeId={activeId}
+                    network={network}
+                    update={updateDismissed ? null : update}
+                    updateProgress={downloadProgress}
+                    downloading={downloading}
+                    onSelect={openChat}
+                    onInstall={installUpdate}
+                    onDismissUpdate={() => setUpdateDismissed(true)}
+                  />
+                )}
+                {section === 'settings' && (
+                  <Settings
+                    settings={settings}
+                    profile={auth.profile}
+                    onSave={saveSettings}
+                    onLogout={logout}
+                    onClose={() => setSection('chats')}
+                    onCheckUpdates={checkUpdates}
+                    onToast={notify}
+                  />
+                )}
+                {section === 'profile' && (
+                  <ProfilePanel
+                    profile={auth.profile}
+                    onOpenSettings={() => setSection('settings')}
+                    onLogout={logout}
+                  />
+                )}
+              </div>
+              <BottomNav section={section} onSelect={setSection} unread={totalUnread} profile={auth.profile} />
+            </aside>
+
+            <ChatPane
+              chat={activeChat}
+              messages={messages}
+              loading={loadingMessages}
+              loadingMore={loadingMore}
+              hasMore={hasMore}
+              onSend={sendMessage}
+              onSendFile={sendFile}
+              onLoadMore={loadMore}
+              onBotButton={pressBotButton}
+              onToast={notify}
             />
-            <ChatPane chat={activeChat} messages={messages} loading={loadingMessages} onSend={sendMessage} />
-            {profileOpen && !settingsOpen && <ProfilePanel profile={auth.profile} onClose={() => setProfileOpen(false)} />}
           </div>
         ) : auth.status === 'loading' ? (
           <Splash />
@@ -350,20 +529,24 @@ export default function App() {
             onLogin={login}
             onCode={submitCode}
             onPassword={submitPassword}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => setOverlaySettings(true)}
           />
         )}
 
-        {settingsOpen && (
-          <Settings
-            settings={settings}
-            profile={auth.profile}
-            onSave={saveSettings}
-            onLogout={logout}
-            onClose={() => setSettingsOpen(false)}
-            onCheckUpdates={checkUpdates}
-            onToast={notify}
-          />
+        {overlaySettings && auth.status !== 'ready' && (
+          <div className="settings-overlay" onClick={() => setOverlaySettings(false)}>
+            <div className="settings-overlay-panel" onClick={(event) => event.stopPropagation()}>
+              <Settings
+                settings={settings}
+                profile={auth.profile}
+                onSave={saveSettings}
+                onLogout={logout}
+                onClose={() => setOverlaySettings(false)}
+                onCheckUpdates={checkUpdates}
+                onToast={notify}
+              />
+            </div>
+          </div>
         )}
 
         {toast && (

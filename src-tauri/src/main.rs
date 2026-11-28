@@ -8,7 +8,9 @@ mod telegram;
 mod updater;
 
 use models::*;
-use tauri::{AppHandle, Manager, State};
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Manager, State, WindowEvent};
 use telegram::TgState;
 
 fn proxy_key(proxy: Option<&ProxyConfig>) -> String {
@@ -61,7 +63,7 @@ fn window_toggle_maximize(window: tauri::Window) {
 
 #[tauri::command]
 fn window_close(window: tauri::Window) {
-    let _ = window.close();
+    let _ = window.hide();
 }
 
 #[tauri::command]
@@ -91,11 +93,56 @@ async fn save_settings(
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let handle = app.handle();
             let settings = store::load_settings(handle);
             app.manage(TgState::new(settings));
+
+            let show = MenuItem::with_id(app, "show", "Открыть MacGram", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Выход", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show, &quit])?;
+            let mut tray = TrayIconBuilder::new()
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "show" => {
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.unminimize();
+                            let _ = window.show();
+                            let _ = window.set_focus();
+                        }
+                    }
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        let app = tray.app_handle();
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.unminimize();
+                            let _ = window.show();
+                            let _ = window.set_focus();
+                        }
+                    }
+                });
+            if let Some(icon) = app.default_window_icon() {
+                tray = tray.icon(icon.clone());
+            }
+            tray.build(app)?;
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let _ = window.hide();
+                api.prevent_close();
+            }
         })
         .invoke_handler(tauri::generate_handler![
             app_info,
@@ -111,12 +158,15 @@ fn main() {
             telegram::submit_password,
             telegram::logout,
             telegram::list_chats,
+            telegram::list_folders,
             telegram::list_messages,
             telegram::send_message,
+            telegram::send_media,
             telegram::mark_read,
             telegram::avatar,
             telegram::media_url,
             telegram::open_media,
+            telegram::click_button,
             updater::update_check,
             updater::update_install
         ])

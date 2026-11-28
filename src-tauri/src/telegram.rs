@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use grammers_client::client::{LoginToken, PasswordToken};
 use grammers_client::media::Media;
-use grammers_client::message::Message;
+use grammers_client::message::{InputMessage, Message};
 use grammers_client::peer::{Peer, User};
 use grammers_client::update::Update;
 use grammers_client::{Client, SignInError};
@@ -12,7 +12,8 @@ use grammers_mtsender::{ConnectionParams, SenderPool, UpdatesConfiguration};
 use grammers_session::storages::SqliteSession;
 use grammers_session::types::PeerRef;
 use grammers_tl_types as tl;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_notification::NotificationExt;
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 
@@ -204,7 +205,28 @@ async fn ensure_connected(app: &AppHandle, state: &TgState) -> Result<Client, St
             match stream.next().await {
                 Ok(Update::NewMessage(message)) => {
                     let item = message_to_item(&message);
+                    notify_new_message(&app_handle, &message);
                     let _ = app_handle.emit("tg-message", item);
+                }
+                Ok(Update::Raw(event)) => {
+                    let receipt = match &event.raw {
+                        tl::enums::Update::ReadHistoryOutbox(update) => {
+                            Some((raw_peer_id(&update.peer), update.max_id))
+                        }
+                        tl::enums::Update::ReadChannelOutbox(update) => {
+                            Some((update.channel_id, update.max_id))
+                        }
+                        _ => None,
+                    };
+                    if let Some((peer_id, max_id)) = receipt {
+                        let _ = app_handle.emit(
+                            "tg-read",
+                            ReadReceipt {
+                                peer_id: peer_id.to_string(),
+                                max_id,
+                            },
+                        );
+                    }
                 }
                 Ok(_) => {}
                 Err(err) => {
@@ -456,9 +478,11 @@ pub async fn list_chats(
         if refs.contains_key(&peer_id) {
             continue;
         }
-        let (unread, pinned) = match &dialog.raw {
-            tl::enums::Dialog::Dialog(raw) => (raw.unread_count, raw.pinned),
-            _ => (0, false),
+        let (unread, pinned, read_outbox) = match &dialog.raw {
+            tl::enums::Dialog::Dialog(raw) => {
+                (raw.unread_count, raw.pinned, raw.read_outbox_max_id)
+            }
+            _ => (0, false, 0),
         };
 
         refs.insert(peer_id, dialog.peer_ref());
@@ -475,6 +499,8 @@ pub async fn list_chats(
             muted: false,
             kind: peer_kind(&peer).to_string(),
             premium: peer_premium(&peer),
+            verified: peer_verified(&peer),
+            read_outbox,
         });
     }
 
@@ -482,6 +508,52 @@ pub async fn list_chats(
     *state.contacts.lock().await = full;
 
     Ok(items)
+}
+
+#[tauri::command]
+pub async fn list_folders(
+    app: AppHandle,
+    state: State<'_, TgState>,
+) -> Result<Vec<FolderItem>, String> {
+    let client = ensure_connected(&app, &state).await?;
+    let response = client
+        .invoke(&tl::functions::messages::GetDialogFilters {})
+        .await
+        .map_err(|err| friendly(err.to_string()))?;
+    let tl::enums::messages::DialogFilters::Filters(response) = response;
+    let mut folders = Vec::new();
+    for entry in response.filters {
+        let tl::enums::DialogFilter::Filter(filter) = entry else {
+            continue;
+        };
+        let mut include = Vec::new();
+        let mut exclude = Vec::new();
+        for peer in filter.pinned_peers.into_iter().chain(filter.include_peers) {
+            if let Some(id) = input_peer_id(peer) {
+                include.push(id);
+            }
+        }
+        for peer in filter.exclude_peers {
+            if let Some(id) = input_peer_id(peer) {
+                exclude.push(id);
+            }
+        }
+        folders.push(FolderItem {
+            id: filter.id,
+            title: filter.title.text,
+            emoticon: filter.emoticon,
+            contacts: filter.contacts,
+            non_contacts: filter.non_contacts,
+            groups: filter.groups,
+            broadcasts: filter.broadcasts,
+            bots: filter.bots,
+            exclude_muted: filter.exclude_muted,
+            exclude_read: filter.exclude_read,
+            include_peers: include,
+            exclude_peers: exclude,
+        });
+    }
+    Ok(folders)
 }
 
 #[tauri::command]
@@ -547,6 +619,48 @@ pub async fn send_message(
 }
 
 #[tauri::command]
+pub async fn send_media(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    peer_id: String,
+    path: String,
+) -> Result<MessageItem, String> {
+    let client = ensure_connected(&app, &state).await?;
+    let id: i64 = peer_id
+        .parse()
+        .map_err(|_| "Некорректный идентификатор чата".to_string())?;
+    let peer_ref = {
+        let peers = state.peers.lock().await;
+        peers.get(&id).copied()
+    }
+    .ok_or_else(|| "Чат не найден. Обновите список чатов.".to_string())?;
+
+    let file = std::path::Path::new(&path);
+    if !file.is_file() {
+        return Err("Файл не найден".to_string());
+    }
+    let extension = file
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    let uploaded = client
+        .upload_file(file)
+        .await
+        .map_err(|err| friendly(err.to_string()))?;
+    let input = if matches!(extension.as_str(), "jpg" | "jpeg" | "png") {
+        InputMessage::new().photo(uploaded)
+    } else {
+        InputMessage::new().document(uploaded)
+    };
+    let message = client
+        .send_message(peer_ref, input)
+        .await
+        .map_err(|err| friendly(err.to_string()))?;
+    Ok(message_to_item(&message))
+}
+
+#[tauri::command]
 pub async fn mark_read(
     app: AppHandle,
     state: State<'_, TgState>,
@@ -591,8 +705,14 @@ pub async fn avatar(
         .parse()
         .map_err(|_| "Некорректный идентификатор чата".to_string())?;
     let path = media_dir(&app)?.join(format!("avatar-{id}.jpg"));
-    if path.exists() {
+    if std::fs::metadata(&path)
+        .map(|meta| meta.len() > 0)
+        .unwrap_or(false)
+    {
         return Ok(Some(path.to_string_lossy().to_string()));
+    }
+    if path.exists() {
+        let _ = std::fs::remove_file(&path);
     }
 
     let peer = {
@@ -610,9 +730,14 @@ pub async fn avatar(
 
     match peer.photo(true).await {
         Ok(Some(photo)) => {
-            if client.download_media(&photo, &path).await.is_ok() && path.exists() {
+            let _ = client.download_media(&photo, &path).await;
+            if std::fs::metadata(&path)
+                .map(|meta| meta.len() > 0)
+                .unwrap_or(false)
+            {
                 Ok(Some(path.to_string_lossy().to_string()))
             } else {
+                let _ = std::fs::remove_file(&path);
                 Ok(None)
             }
         }
@@ -643,11 +768,24 @@ pub async fn media_url(
     };
 
     let path = media_dir(&app)?.join(format!("m{id}_{message_id}.{}", media_ext(&media)));
-    if !path.exists() {
+    if !std::fs::metadata(&path)
+        .map(|meta| meta.len() > 0)
+        .unwrap_or(false)
+    {
+        if path.exists() {
+            let _ = std::fs::remove_file(&path);
+        }
         client
             .download_media(&media, &path)
             .await
             .map_err(|err| friendly(err.to_string()))?;
+        if !std::fs::metadata(&path)
+            .map(|meta| meta.len() > 0)
+            .unwrap_or(false)
+        {
+            let _ = std::fs::remove_file(&path);
+            return Err("Не удалось скачать медиа".to_string());
+        }
     }
     Ok(Some(path.to_string_lossy().to_string()))
 }
@@ -709,6 +847,47 @@ pub async fn open_media(
             ok: false,
             error: Some(err.to_string()),
         }),
+    }
+}
+
+#[tauri::command]
+pub async fn click_button(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    peer_id: String,
+    message_id: i32,
+    data: String,
+) -> Result<String, String> {
+    let client = ensure_connected(&app, &state).await?;
+    let id: i64 = peer_id
+        .parse()
+        .map_err(|_| "Некорректный идентификатор чата".to_string())?;
+    let peer_ref = {
+        let peers = state.peers.lock().await;
+        peers.get(&id).copied()
+    }
+    .ok_or_else(|| "Чат не найден".to_string())?;
+
+    let request = tl::functions::messages::GetBotCallbackAnswer {
+        game: false,
+        peer: peer_ref.into(),
+        msg_id: message_id,
+        data: Some(hex_decode(&data)?),
+        password: None,
+    };
+    let answer = client
+        .invoke(&request)
+        .await
+        .map_err(|err| friendly(err.to_string()))?;
+
+    match answer {
+        tl::enums::messages::BotCallbackAnswer::Answer(answer) => {
+            if let Some(url) = answer.url {
+                let _ = open::that(url);
+            }
+            Ok(answer.message.unwrap_or_default())
+        }
+        _ => Ok(String::new()),
     }
 }
 
@@ -774,6 +953,122 @@ fn peer_premium(peer: &Peer) -> bool {
     }
 }
 
+fn peer_verified(peer: &Peer) -> bool {
+    match peer {
+        Peer::User(user) => matches!(&user.raw, tl::enums::User::User(raw) if raw.verified),
+        Peer::Channel(channel) => {
+            matches!(&channel.raw, tl::enums::Channel::Channel(raw) if raw.verified)
+        }
+        _ => false,
+    }
+}
+
+fn raw_peer_id(peer: &tl::enums::Peer) -> i64 {
+    match peer {
+        tl::enums::Peer::User(value) => value.user_id,
+        tl::enums::Peer::Chat(value) => value.chat_id,
+        tl::enums::Peer::Channel(value) => value.channel_id,
+    }
+}
+
+fn input_peer_id(peer: tl::enums::InputPeer) -> Option<String> {
+    let id = match peer {
+        tl::enums::InputPeer::User(value) => value.user_id,
+        tl::enums::InputPeer::Chat(value) => value.chat_id,
+        tl::enums::InputPeer::Channel(value) => value.channel_id,
+        tl::enums::InputPeer::UserFromMessage(value) => value.user_id,
+        tl::enums::InputPeer::ChannelFromMessage(value) => value.channel_id,
+        _ => return None,
+    };
+    Some(id.to_string())
+}
+
+fn notify_new_message(app: &AppHandle, message: &Message) {
+    if message.outgoing() {
+        return;
+    }
+    let focused = app
+        .get_webview_window("main")
+        .and_then(|window| window.is_focused().ok())
+        .unwrap_or(false);
+    if focused {
+        return;
+    }
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|value| value.as_secs() as i64)
+        .unwrap_or(0);
+    if now - message.date().as_second() > 300 {
+        return;
+    }
+    let title = message
+        .sender()
+        .map(peer_title)
+        .unwrap_or_else(|| "MacGram".to_string());
+    let body = if message.text().trim().is_empty() {
+        message
+            .media()
+            .as_ref()
+            .map(media_label)
+            .unwrap_or("Новое сообщение")
+            .to_string()
+    } else {
+        message.text().chars().take(180).collect()
+    };
+    let _ = app.notification().builder().title(title).body(body).show();
+}
+
+fn hex_encode(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+fn hex_decode(value: &str) -> Result<Vec<u8>, String> {
+    if value.len() % 2 != 0 || !value.is_ascii() {
+        return Err("Некорректные данные кнопки".to_string());
+    }
+    (0..value.len())
+        .step_by(2)
+        .map(|index| {
+            u8::from_str_radix(&value[index..index + 2], 16)
+                .map_err(|_| "Некорректные данные кнопки".to_string())
+        })
+        .collect()
+}
+
+fn reply_buttons(message: &Message) -> Vec<Vec<BotButton>> {
+    let Some(markup) = message.reply_markup() else {
+        return Vec::new();
+    };
+    let tl::enums::ReplyMarkup::ReplyInlineMarkup(rows) = markup.raw else {
+        return Vec::new();
+    };
+    rows.rows
+        .into_iter()
+        .map(|row| {
+            row.buttons
+                .into_iter()
+                .map(|button| {
+                    let tl::enums::KeyboardInlineButton::Button(button) = button;
+                    let (url, data) = match button.r#type {
+                        tl::enums::InlineButtonType::Url(value) => (Some(value.url), None),
+                        tl::enums::InlineButtonType::WebView(value) => (Some(value.url), None),
+                        tl::enums::InlineButtonType::Callback(value) => {
+                            (None, Some(hex_encode(&value.data)))
+                        }
+                        _ => (None, None),
+                    };
+                    BotButton {
+                        text: button.text,
+                        url,
+                        data,
+                    }
+                })
+                .collect()
+        })
+        .filter(|row: &Vec<BotButton>| !row.is_empty())
+        .collect()
+}
+
 fn preview_of(message: Option<&Message>) -> String {
     let Some(message) = message else {
         return String::new();
@@ -831,6 +1126,7 @@ fn message_to_item(message: &Message) -> MessageItem {
         sender_name,
         media: media.clone(),
         service: message.action().is_some() && text.is_empty() && media.is_none(),
+        buttons: reply_buttons(message),
     }
 }
 
