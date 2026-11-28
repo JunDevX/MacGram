@@ -1813,3 +1813,77 @@ textarea {
 .profile-details { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; font-size: 12px; }
 .profile-details dt { color: var(--text-secondary); }
 .profile-details dd { margin: 0; text-align: right; }
+.login.login-solid { background: var(--bg); }
+.login-solid .login-glow { display: none; }
+.login-solid .login-flat {
+  width: min(420px, 92vw);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.login-flat h1 { font-size: 26px; margin: 14px 0 4px; }
+.login-pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 18px;
+  margin: 18px 0;
+  border-radius: 999px;
+  background: var(--panel-solid);
+  border: 1px solid var(--line);
+}
+.login-pill select {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+.login-pill input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+.login-dash { color: var(--text-secondary); }
+.login-code-input { letter-spacing: 8px; font-size: 20px; text-align: center; }
+.login-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(10px);
+}
+.login-modal-card {
+  max-width: 520px;
+  padding: 24px;
+  border-radius: 24px;
+  background: var(--panel-solid);
+  border: 1px solid var(--line);
+}
+.login-modal-card h2 { margin: 0 0 10px; font-size: 20px; }
+.login-modal-card p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
+.login-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.login-error { color: #ff6b6b; font-size: 12px; }
+.login-back, .login-settings {
+  display: block;
+  margin: 12px auto 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.login-settings { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; }
+.login-footer { margin-top: 18px; text-align: center; font-size: 11px; color: var(--text-secondary); }

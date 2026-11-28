@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { AuthState, Settings } from '../types';
 import { APP_BUILD, DEFAULT_API_HASH, DEFAULT_API_ID, REPO_URL } from '../constants';
 import { api } from '../api';
@@ -13,152 +13,186 @@ type Props = {
   onOpenSettings: () => void;
 };
 
+const COUNTRIES = [
+  { code: 'RU', dial: '+7', label: 'Россия' },
+  { code: 'UA', dial: '+380', label: 'Украина' },
+  { code: 'KZ', dial: '+7', label: 'Казахстан' },
+  { code: 'BY', dial: '+375', label: 'Беларусь' },
+  { code: 'US', dial: '+1', label: 'США' },
+  { code: 'DE', dial: '+49', label: 'Германия' },
+  { code: 'GB', dial: '+44', label: 'Великобритания' },
+  { code: 'FR', dial: '+33', label: 'Франция' },
+];
+
+function detectDial(): string {
+  const language = (navigator.language || 'ru-RU').toLowerCase();
+  const region = language.split('-')[1] ?? '';
+  const match = COUNTRIES.find((country) => country.code.toLowerCase() === region);
+  if (match) return match.dial;
+  if (language.startsWith('ru')) return '+7';
+  if (language.startsWith('uk')) return '+380';
+  return '+7';
+}
+
 export function Login({ state, settings, onLogin, onCode, onPassword, onOpenSettings }: Props) {
-  const [phone, setPhone] = useState('+7');
+  const [dial, setDial] = useState(detectDial);
+  const [number, setNumber] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
-  const [advanced, setAdvanced] = useState(false);
-  const [apiId, setApiId] = useState(String(settings?.apiId || DEFAULT_API_ID));
-  const [apiHash, setApiHash] = useState(settings?.apiHash || DEFAULT_API_HASH);
+  const [step, setStep] = useState<'phone' | 'code' | 'password'>('phone');
+  const [warning, setWarning] = useState(false);
 
-  const busy = state.status === 'loading';
+  const apiId = settings?.apiId || DEFAULT_API_ID;
+  const apiHash = settings?.apiHash || DEFAULT_API_HASH;
+
+  useEffect(() => {
+    if (state.status === 'password') setStep('password');
+    else if (state.status === 'code') setStep('code');
+  }, [state.status]);
+
+  const digits = useMemo(() => number.replace(/\D/g, ''), [number]);
+
+  const submitPhone = () => {
+    if (!digits) return;
+    onLogin(`${dial}${digits}`, apiId, apiHash);
+    setStep('code');
+  };
 
   return (
-    <div className="login">
-      <div className="login-glow one" />
-      <div className="login-glow two" />
-
-      <div className="login-card">
+    <div className="login login-solid">
+      <div className="login-card login-flat">
         <div className="login-logo">
-          <Icon name="send" size={24} filled />
+          <Icon name="send" size={26} filled />
         </div>
-        <h1>MacGram</h1>
-        <p className="login-sub">Telegram в стиле macOS</p>
 
-        {(state.status === 'idle' || state.status === 'error') && (
-          <form
-            className="login-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              onLogin(phone, Number(apiId) || DEFAULT_API_ID, apiHash || DEFAULT_API_HASH);
-            }}
-          >
-            <label className="field">
-              <span>Номер телефона</span>
+        {step === 'phone' && (
+          <>
+            <h1>Вход в MacGram</h1>
+            <p className="login-sub">Введите номер телефона</p>
+
+            <div className="login-pill">
+              <select value={dial} onChange={(event) => setDial(event.target.value)} aria-label="Код страны">
+                {COUNTRIES.map((country) => (
+                  <option key={country.code} value={country.dial}>
+                    {country.code} {country.dial}
+                  </option>
+                ))}
+              </select>
+              <span className="login-dash">—</span>
               <input
-                value={phone}
-                onChange={(event) => setPhone(event.target.value)}
+                value={number}
+                onChange={(event) => setNumber(event.target.value.replace(/[^\d\s()-]/g, ''))}
                 inputMode="tel"
                 autoFocus
-                placeholder="+7 999 000-00-00"
+                placeholder="999 000-00-00"
                 spellCheck={false}
               />
-            </label>
+            </div>
 
-            <button
-              type="submit"
-              className="pill-btn primary wide"
-              disabled={busy || phone.replace(/\D/g, '').length < 6}
-            >
-              {busy ? 'Подключаемся…' : 'Продолжить'}
+            <button className="pill-btn primary wide" disabled={!digits} onClick={submitPhone}>
+              Продолжить
             </button>
-
-            <button type="button" className="link-btn" onClick={() => setAdvanced((value) => !value)}>
-              {advanced ? 'Скрыть дополнительные параметры' : 'Дополнительные параметры'}
-            </button>
-
-            {advanced && (
-              <div className="advanced">
-                <div className="field-row">
-                  <label className="field">
-                    <span>API ID</span>
-                    <input value={apiId} onChange={(event) => setApiId(event.target.value)} inputMode="numeric" />
-                  </label>
-                  <label className="field">
-                    <span>API Hash</span>
-                    <input value={apiHash} onChange={(event) => setApiHash(event.target.value)} spellCheck={false} />
-                  </label>
-                </div>
-                <button type="button" className="link-btn" onClick={onOpenSettings}>
-                  Настроить прокси
-                </button>
-                <p className="hint">
-                  Свои api_id и api_hash можно получить на my.telegram.org. Прокси SOCKS5 настраивается в разделе «Сеть».
-                </p>
-              </div>
-            )}
-          </form>
+          </>
         )}
 
-        {state.status === 'code' && (
-          <form
-            className="login-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              onCode(code);
-            }}
-          >
-            <p className="login-hint">
-              Код отправлен{state.hint ? ` на ${state.hint}` : ''}. Введите его ниже.
-            </p>
-            <label className="field">
-              <span>Код подтверждения</span>
+        {step === 'code' && (
+          <>
+            <h1>Введите код для входа</h1>
+            <p className="login-sub">Код пришёл в Telegram на {dial} {number}</p>
+
+            <div className="login-pill">
               <input
                 value={code}
-                onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
                 inputMode="numeric"
                 autoFocus
                 placeholder="00000"
-                className="code-input"
+                className="login-code-input"
               />
-            </label>
-            <button type="submit" className="pill-btn primary wide" disabled={code.length < 4}>
-              Войти
+            </div>
+
+            {state.error && <p className="login-error">{state.error}</p>}
+
+            <button
+              className="pill-btn primary wide"
+              disabled={!code}
+              onClick={() => setWarning(true)}
+            >
+              Продолжить
             </button>
-          </form>
+            <button className="login-back" onClick={() => setStep('phone')}>
+              Изменить номер
+            </button>
+          </>
         )}
 
-        {state.status === 'password' && (
-          <form
-            className="login-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              onPassword(password);
-            }}
-          >
-            <p className="login-hint">Аккаунт защищён облачным паролем.</p>
-            <label className="field">
-              <span>Пароль</span>
+        {step === 'password' && (
+          <>
+            <h1>Облачный пароль</h1>
+            <p className="login-sub">{state.hint ?? 'Введите пароль двухфакторной защиты'}</p>
+
+            <div className="login-pill">
               <input
                 type="password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 autoFocus
-                placeholder="••••••••"
+                placeholder="Пароль"
               />
-            </label>
-            <button type="submit" className="pill-btn primary wide" disabled={!password}>
-              Подтвердить
+            </div>
+
+            {state.error && <p className="login-error">{state.error}</p>}
+
+            <button
+              className="pill-btn primary wide"
+              disabled={!password}
+              onClick={() => onPassword(password)}
+            >
+              Продолжить
             </button>
-          </form>
+          </>
         )}
 
-        {state.status === 'loading' && (
-          <div className="login-busy">
-            <span className="spinner" />
-            <p>Подключаемся к Telegram…</p>
-          </div>
-        )}
+        <button className="login-settings" onClick={onOpenSettings}>
+          <Icon name="sliders" size={13} /> Параметры подключения
+        </button>
 
-        {state.error && state.status !== 'loading' && <div className="login-error">{state.error}</div>}
-
-        <footer className="login-footer">
-          <span>build: {APP_BUILD}</span>
-          <button className="link-btn" onClick={() => api.app.openExternal(REPO_URL)}>
-            <Icon name="github" size={13} /> GitHub
-          </button>
-        </footer>
+        <p className="login-footer">
+          build: {APP_BUILD} ·{' '}
+          <a href="#" onClick={(event) => { event.preventDefault(); void api.app.openExternal(REPO_URL); }}>
+            GitHub
+          </a>
+        </p>
       </div>
+
+      {warning && (
+        <div className="login-modal">
+          <div className="login-modal-card">
+            <h2>Внимание!</h2>
+            <p>
+              На данный момент приложение работает в NIGHTLY режиме, то есть не полное публичное
+              уведомление, и мы не гарантируем на данном этапе полную конфиденциальность ваших
+              данных (сейчас она зависит от официальных серверов Telegram). Поэтому не
+              рекомендуем вести важные переписки, чтобы не стать пострадавшим в случае взлома.
+              Если вы нажмёте «Продолжить», вся ответственность лежит только на вас.
+            </p>
+            <div className="login-modal-actions">
+              <button className="pill-btn soft" onClick={() => setWarning(false)}>
+                Отмена
+              </button>
+              <button
+                className="pill-btn primary"
+                onClick={() => {
+                  setWarning(false);
+                  onCode(code);
+                }}
+              >
+                Продолжить
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
