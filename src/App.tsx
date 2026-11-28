@@ -308,7 +308,10 @@ export default function App() {
     <div className="app">
       <TitleBar
         build={info?.build ?? APP_BUILD}
-        onSettings={() => setSettingsOpen((value) => !value)}
+        onSettings={() => {
+          setProfileOpen(false);
+          setSettingsOpen((value) => !value);
+        }}
         settingsOpen={settingsOpen}
       />
 
@@ -324,13 +327,19 @@ export default function App() {
               updateProgress={downloadProgress}
               downloading={downloading}
               onSelect={openChat}
-              onSettings={() => setSettingsOpen(true)}
-              onProfile={() => setProfileOpen(true)}
+              onSettings={() => {
+                setProfileOpen(false);
+                setSettingsOpen(true);
+              }}
+              onProfile={() => {
+                setSettingsOpen(false);
+                setProfileOpen(true);
+              }}
               onInstall={installUpdate}
               onDismissUpdate={() => setUpdateDismissed(true)}
             />
             <ChatPane chat={activeChat} messages={messages} loading={loadingMessages} onSend={sendMessage} />
-            {profileOpen && <ProfilePanel profile={auth.profile} onClose={() => setProfileOpen(false)} />}
+            {profileOpen && !settingsOpen && <ProfilePanel profile={auth.profile} onClose={() => setProfileOpen(false)} />}
           </div>
         ) : auth.status === 'loading' ? (
           <Splash />

@@ -1904,3 +1904,11 @@ textarea {
 @media (max-width: 1000px) {
   .settings-view { width: var(--sidebar-w); }
 }
+/* Telegram-like surfaces */
+.sidebar { background: #17212b; }
+.chat-pane { background: #0e1621; }
+.chat-row { border-radius: 10px; margin: 1px 6px; }
+.chat-row.active { background: rgba(51, 144, 236, 0.16); }
+.bubble.in { background: #182533; border-radius: 12px; }
+.bubble.out { background: #2b5278; border-radius: 12px; }
+.composer { background: transparent; }
