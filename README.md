@@ -2,7 +2,7 @@
 
 Telegram-клиент для рабочего стола в эстетике macOS. Ядро на Rust (MTProto через grammers), интерфейс на React внутри Tauri.
 
-![build](https://img.shields.io/badge/build-NIGHTLY_0.0.3-0a84ff)
+![build](https://img.shields.io/badge/build-NIGHTLY_0.0.6-0a84ff)
 ![rust](https://img.shields.io/badge/rust-1.85%2B-b7410e)
 ![tauri](https://img.shields.io/badge/tauri-2.x-24c8db)
 ![license](https://img.shields.io/badge/license-MIT-28c840)
