@@ -448,7 +448,7 @@ pub async fn list_chats(
     let mut full = HashMap::new();
 
     while let Some(dialog) = iter.next().await.map_err(|err| friendly(err.to_string()))? {
-        if items.len() >= 250 {
+        if items.len() >= 100 {
             break;
         }
         let peer = dialog.peer().clone();

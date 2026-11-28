@@ -1887,3 +1887,20 @@ textarea {
 }
 .login-settings { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; }
 .login-footer { margin-top: 18px; text-align: center; font-size: 11px; color: var(--text-secondary); }
+.settings-view {
+  left: 0;
+  right: auto;
+  width: var(--sidebar-w);
+  bottom: 84px;
+  border-right: 1px solid var(--line);
+  box-shadow: 12px 0 30px rgba(0, 0, 0, 0.18);
+}
+.profile-panel {
+  left: 12px;
+  right: auto;
+  top: 12px;
+  width: calc(var(--sidebar-w) - 24px);
+}
+@media (max-width: 1000px) {
+  .settings-view { width: var(--sidebar-w); }
+}
