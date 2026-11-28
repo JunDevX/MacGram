@@ -1,4 +1,4 @@
-﻿[package]
+[package]
 name = "macgram"
 version = "0.0.6"
 description = "Telegram client with macOS aesthetics"
