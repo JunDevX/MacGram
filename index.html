@@ -9,13 +9,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
     <style>
-        /* ==========================================================================
-           MATERIAL DESIGN 3 (MATERIAL YOU) — RED TONAL PALETTE & AUTO OS THEME
-           ========================================================================== */
         :root {
             color-scheme: light dark;
 
-            /* Red Material You 3 (Light Mode — Crimson / Ruby Red) */
             --md-sys-color-primary: #A61C24;
             --md-sys-color-on-primary: #FFFFFF;
             --md-sys-color-primary-container: #FFDAD6;
@@ -43,13 +39,11 @@
             --md-sys-color-surface-container-high: #F6E4E2;
             --md-sys-color-surface-container-highest: #F1DEDC;
 
-            /* Motion Curves (Material 3 Emphasized & Spring) */
             --md-motion-emphasized: cubic-bezier(0.2, 0, 0, 1);
             --md-motion-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
             --md-motion-standard: cubic-bezier(0.4, 0, 0.2, 1);
         }
 
-        /* Automatic Dark Mode synced strictly with OS preference */
         @media (prefers-color-scheme: dark) {
             :root {
                 --md-sys-color-primary: #FFB4AB;
@@ -81,9 +75,6 @@
             }
         }
 
-        /* ==========================================================================
-           BASE STYLES & M3 UTILITIES
-           ========================================================================== */
         body {
             font-family: 'Plus Jakarta Sans', 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
             background-color: var(--md-sys-color-surface);
@@ -95,8 +86,6 @@
         .font-mono-code {
             font-family: 'JetBrains Mono', monospace;
         }
-
-        /* Surface Helpers */
         .m3-surface { background-color: var(--md-sys-color-surface); }
         .m3-surface-lowest { background-color: var(--md-sys-color-surface-container-lowest); }
         .m3-surface-low { background-color: var(--md-sys-color-surface-container-low); }
@@ -220,7 +209,7 @@
                 <div class="flex items-center gap-2">
                     <span class="font-bold text-lg tracking-tight">MacGram</span>
                     <span class="hidden md:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono-code font-semibold m3-secondary-container">
-                        NIGHTLY 0.0.3
+                        NIGHTLY 0.0.7
                     </span>
                 </div>
             </a>
@@ -266,7 +255,7 @@
                 <div class="flex flex-wrap items-center justify-center gap-2">
                     <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-mono-code font-semibold m3-primary-container">
                         <span class="w-2 h-2 rounded-full m3-primary animate-pulse"></span>
-                        build: NIGHTLY 0.0.3
+                        build: NIGHTLY 0.0.7
                     </span>
                     <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium m3-surface-high border m3-border-variant">
                         Rust + Tauri 2 + grammers 0.12
@@ -332,7 +321,7 @@
                             <span class="w-3 h-3 rounded-full bg-[#FFBD2E] inline-block"></span>
                             <span class="w-3 h-3 rounded-full bg-[#27C93F] inline-block"></span>
                             <span class="ml-2 text-[12px] font-semibold tracking-tight">MacGram</span>
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono-code m3-secondary-container">build: NIGHTLY 0.0.3</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono-code m3-secondary-container">build: NIGHTLY 0.0.7</span>
                         </div>
                         <div class="flex items-center gap-2">
                             <span class="hidden sm:inline-flex items-center gap-1 text-[11px] m3-text-variant">
@@ -356,7 +345,7 @@
                             <div id="updaterBanner" class="m-2.5 p-3 rounded-[18px] m3-primary-container border m3-border-variant space-y-2 transition-all">
                                 <div class="flex items-start justify-between gap-2">
                                     <p class="text-[12px] leading-snug">
-                                        <strong>Обновление клиент!</strong> Проект был обновлён до новой версии <span class="font-mono-code font-semibold">v0.0.3</span>
+                                        <strong>Обновление клиент!</strong> Проект был обновлён до новой версии <span class="font-mono-code font-semibold">v0.0.7</span>
                                     </p>
                                 </div>
                                 <div id="updaterActionRow" class="flex items-center justify-between gap-2">
@@ -501,7 +490,7 @@
                                     </div>
                                 </div>
                                 <div class="pt-3 border-t m3-border-variant flex items-center justify-between text-[11px] font-mono-code m3-text-variant">
-                                    <span>build: NIGHTLY 0.0.3</span>
+                                    <span>build: NIGHTLY 0.0.7</span>
                                     <a href="https://github.com/JunDevX/MacGram" target="_blank" class="m3-text-primary underline">GitHub ↗</a>
                                 </div>
                             </div>
@@ -1000,7 +989,7 @@ npm run tauri:build     # локальная сборка нативного п�
                 premium: true,
                 sub: "в сети · SQLite сессия активна",
                 messages: [
-                    { from: "them", text: "Привет! Собрал MacGram NIGHTLY 0.0.3 на Tauri 2 + grammers 0.12.", time: "11:21" },
+                    { from: "them", text: "Привет! Собрал MacGram NIGHTLY 0.0.7 на Tauri 2 + grammers 0.12.", time: "11:21" },
                     { from: "me", text: "Выглядит супер! Узкая панель чатов и скругления 18px прямо как в нативном клиенте macOS.", time: "11:22" },
                     { from: "them", text: "Да, при этом вся криптография MTProto и кэш работают в чистом Rust без Node.js в рантайме 🚀", time: "11:24" }
                 ]
@@ -1110,7 +1099,7 @@ npm run tauri:build     # локальная сборка нативного п�
                     status.textContent = `Скачивание ассета... ${pct}%`;
                 } else {
                     clearInterval(timer);
-                    status.textContent = '✓ Готово! Запуск установщика v0.0.3...';
+                    status.textContent = '✓ Готово! Запуск установщика v0.0.7...';
                 }
             }, 260);
         }
