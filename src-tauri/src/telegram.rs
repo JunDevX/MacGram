@@ -10,7 +10,7 @@ use grammers_client::update::Update;
 use grammers_client::{Client, SignInError};
 use grammers_mtsender::{ConnectionParams, SenderPool, UpdatesConfiguration};
 use grammers_session::storages::SqliteSession;
-use grammers_session::types::{PeerKind, PeerRef};
+use grammers_session::types::{ChannelKind, PeerKind, PeerRef};
 use grammers_tl_types as tl;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_notification::NotificationExt;
@@ -482,7 +482,11 @@ pub async fn list_chats(
             tl::enums::Dialog::Dialog(raw) => {
                 (raw.unread_count, raw.pinned, raw.read_outbox_max_id)
             }
-            tl::enums::Dialog::Folder(raw) => (raw.unread_count, raw.pinned, raw.read_outbox_max_id),
+            tl::enums::Dialog::Folder(raw) => (
+                raw.unread_muted_messages_count + raw.unread_unmuted_messages_count,
+                raw.pinned,
+                0,
+            ),
             _ => (0, false, 0),
         };
 
@@ -527,35 +531,48 @@ pub async fn list_folders(
     let tl::enums::messages::DialogFilters::Filters(response) = response;
     let mut folders = Vec::new();
     for entry in response.filters {
-        let tl::enums::DialogFilter::Filter(filter) = entry else {
-            continue;
-        };
-        let tl::enums::TextWithEntities::Entities(title) = filter.title else {
-            continue;
+        let tl::types::DialogFilter {
+            id,
+            title,
+            emoticon,
+            contacts,
+            non_contacts,
+            groups,
+            broadcasts,
+            bots,
+            exclude_muted,
+            exclude_read,
+            pinned_peers,
+            include_peers,
+            exclude_peers,
+            ..
+        } = match entry {
+            tl::enums::DialogFilter::Filter(filter) => filter,
+            tl::enums::DialogFilter::Chatlist(_) => continue,
         };
         let mut include = Vec::new();
         let mut exclude = Vec::new();
-        for peer in filter.pinned_peers.into_iter().chain(filter.include_peers) {
+        for peer in pinned_peers.into_iter().chain(include_peers) {
             if let Some(id) = input_peer_id(peer) {
                 include.push(id);
             }
         }
-        for peer in filter.exclude_peers {
+        for peer in exclude_peers {
             if let Some(id) = input_peer_id(peer) {
                 exclude.push(id);
             }
         }
         folders.push(FolderItem {
-            id: filter.id,
+            id,
             title: title.text,
-            emoticon: filter.emoticon,
-            contacts: filter.contacts,
-            non_contacts: filter.non_contacts,
-            groups: filter.groups,
-            broadcasts: filter.broadcasts,
-            bots: filter.bots,
-            exclude_muted: filter.exclude_muted,
-            exclude_read: filter.exclude_read,
+            emoticon,
+            contacts,
+            non_contacts,
+            groups,
+            broadcasts,
+            bots,
+            exclude_muted,
+            exclude_read,
             include_peers: include,
             exclude_peers: exclude,
         });
@@ -973,7 +990,10 @@ pub async fn peer_info(
                     _ => 0,
                 });
             }
-            info.about = full.full_user.about.map(|about| about.text);
+            info.about = match full.full_user {
+                tl::enums::UserFull::Full(full) => full.about,
+                tl::enums::UserFull::Community(full) => Some(full.about),
+            };
         }
         PeerKind::Channel => {
             let full = client
@@ -997,35 +1017,49 @@ pub async fn peer_info(
                 info.verified = channel.verified;
                 info.scam = channel.scam;
                 info.fake = channel.fake;
-                info.can_post = !channel.broadcast
-                    || channel.creator
-                    || channel
-                        .admin_rights
-                        .as_ref()
-                        .and_then(admin_rights_flag)
-                        .map(|rights| rights.post_messages.unwrap_or(false))
-                        .unwrap_or(false);
-                info.is_admin = channel.creator || channel.admin_rights.is_some();
+                info.can_post = match channel.kind() {
+                    Some(ChannelKind::Broadcast) => channel
+                        .admin_rights()
+                        .map(|rights| rights.post_messages)
+                        .unwrap_or(false),
+                    _ => true,
+                };
+                info.is_admin = channel.admin_rights().is_some();
             }
             match full.full_chat {
-                tl::enums::ChatFull::Channel(full) => {
-                    info.about = Some(full.about);
-                    info.participants = full.participants_count.map(i64::from);
-                    info.online = full.online_count.map(i64::from);
-                    info.admins = full.admins_count.map(i64::from);
-                    info.banned = full.banned_count.map(i64::from);
-                    info.linked_id = full.linked_chat_id.map(|id| (-id - 1_000_000_000_000).to_string());
+                tl::enums::ChatFull::Full(tl::types::ChannelFull {
+                    about,
+                    participants_count,
+                    online_count,
+                    admins_count,
+                    banned_count,
+                    linked_chat_id,
+                    ..
+                }) => {
+                    info.about = Some(about);
+                    info.participants = participants_count.map(i64::from);
+                    info.online = online_count.map(i64::from);
+                    info.admins = admins_count.map(i64::from);
+                    info.banned = banned_count.map(i64::from);
+                    info.linked_id = linked_chat_id.map(|id| peer_id_string(PeerKind::Channel, id));
                 }
-                tl::enums::ChatFull::Chat(full) => {
-                    info.about = Some(full.about);
-                    info.participants = Some(chat_participant_count(&full.participants));
+                tl::enums::ChatFull::Full(tl::types::ChatFull {
+                    about,
+                    participants,
+                    ..
+                }) => {
+                    info.about = Some(about);
+                    info.participants = Some(chat_participant_count(&participants));
+                }
+                tl::enums::ChatFull::Community(tl::types::CommunityFull { about, .. }) => {
+                    info.about = Some(about);
                 }
             }
         }
         PeerKind::Chat => {
             let full = client
                 .invoke(&tl::functions::messages::GetFullChat {
-                    chat_id: i64::from(peer_ref.id),
+                    chat_id: peer_ref.id.bare_id_unchecked(),
                 })
                 .await
                 .map_err(|err| friendly(err.to_string()))?;
@@ -1040,13 +1074,24 @@ pub async fn peer_info(
                 info.is_admin = false;
             }
             match full.full_chat {
-                tl::enums::ChatFull::Chat(full) => {
-                    info.about = Some(full.about);
-                    info.participants = Some(chat_participant_count(&full.participants));
+                tl::enums::ChatFull::Full(tl::types::ChatFull {
+                    about,
+                    participants,
+                    ..
+                }) => {
+                    info.about = Some(about);
+                    info.participants = Some(chat_participant_count(&participants));
                 }
-                tl::enums::ChatFull::Channel(full) => {
-                    info.about = Some(full.about);
-                    info.participants = full.participants_count.map(i64::from);
+                tl::enums::ChatFull::Full(tl::types::ChannelFull {
+                    about,
+                    participants_count,
+                    ..
+                }) => {
+                    info.about = Some(about);
+                    info.participants = participants_count.map(i64::from);
+                }
+                tl::enums::ChatFull::Community(tl::types::CommunityFull { about, .. }) => {
+                    info.about = Some(about);
                 }
             }
         }
@@ -1219,7 +1264,10 @@ fn peer_title(peer: &Peer) -> String {
 fn peer_kind(peer: &Peer) -> &'static str {
     match peer {
         Peer::User(_) => "user",
-        Peer::Channel(_) => "channel",
+        Peer::Channel(channel) => match channel.kind() {
+            Some(ChannelKind::Broadcast) => "channel",
+            _ => "group",
+        },
         _ => "group",
     }
 }
@@ -1233,7 +1281,7 @@ fn peer_premium(peer: &Peer) -> bool {
 
 fn peer_verified(peer: &Peer) -> bool {
     match peer {
-        Peer::User(user) => matches!(&user.raw, tl::enums::User::User(raw) if raw.verified),
+        Peer::User(user) => user.verified(),
         Peer::Channel(channel) => channel.raw.verified,
         _ => false,
     }
@@ -1253,17 +1301,13 @@ fn peer_online(peer: &Peer) -> bool {
 fn peer_can_post(peer: &Peer) -> bool {
     match peer {
         Peer::User(_) => true,
-        Peer::Channel(channel) => {
-            !channel.raw.broadcast
-                || channel.raw.creator
-                || channel
-                    .raw
-                    .admin_rights
-                    .as_ref()
-                    .and_then(admin_rights_flag)
-                    .map(|rights| rights.post_messages.unwrap_or(false))
-                    .unwrap_or(false)
-        }
+        Peer::Channel(channel) => match channel.kind() {
+            Some(ChannelKind::Broadcast) => channel
+                .admin_rights()
+                .map(|rights| rights.post_messages)
+                .unwrap_or(false),
+            _ => true,
+        },
         Peer::Group(_) | Peer::Community(_) => true,
     }
 }
@@ -1271,7 +1315,7 @@ fn peer_can_post(peer: &Peer) -> bool {
 fn peer_is_admin(peer: &Peer) -> bool {
     match peer {
         Peer::User(_) => false,
-        Peer::Channel(channel) => channel.raw.creator || channel.raw.admin_rights.is_some(),
+        Peer::Channel(channel) => channel.admin_rights().is_some(),
         Peer::Group(group) => peer_group_creator(group),
         Peer::Community(_) => false,
     }
@@ -1282,12 +1326,6 @@ fn peer_group_creator(group: &grammers_client::peer::Group) -> bool {
         tl::enums::Chat::Chat(chat) => chat.creator,
         tl::enums::Chat::Forbidden(_) => true,
         _ => false,
-    }
-}
-
-fn admin_rights_flag(rights: &tl::enums::ChatAdminRights) -> Option<&tl::types::ChatAdminRights> {
-    match rights {
-        tl::enums::ChatAdminRights::Rights(raw) => Some(raw),
     }
 }
 
@@ -1303,16 +1341,29 @@ fn raw_peer_id(peer: &tl::enums::Peer) -> i64 {
     }
 }
 
+fn peer_id_string(kind: PeerKind, id: i64) -> String {
+    match kind {
+        PeerKind::User => id.to_string(),
+        PeerKind::Chat => (-id).to_string(),
+        PeerKind::Channel => (-id - 1_000_000_000_000).to_string(),
+    }
+}
+
 fn input_peer_id(peer: tl::enums::InputPeer) -> Option<String> {
-    let id = match peer {
-        tl::enums::InputPeer::User(value) => value.user_id,
-        tl::enums::InputPeer::Chat(value) => -value.chat_id,
-        tl::enums::InputPeer::Channel(value) => -value.channel_id - 1_000_000_000_000,
-        tl::enums::InputPeer::UserFromMessage(value) => value.user_id,
-        tl::enums::InputPeer::ChannelFromMessage(value) => -value.channel_id - 1_000_000_000_000,
-        _ => return None,
-    };
-    Some(id.to_string())
+    match peer {
+        tl::enums::InputPeer::User(value) => Some(peer_id_string(PeerKind::User, value.user_id)),
+        tl::enums::InputPeer::Chat(value) => Some(peer_id_string(PeerKind::Chat, value.chat_id)),
+        tl::enums::InputPeer::Channel(value) => {
+            Some(peer_id_string(PeerKind::Channel, value.channel_id))
+        }
+        tl::enums::InputPeer::UserFromMessage(value) => {
+            Some(peer_id_string(PeerKind::User, value.user_id))
+        }
+        tl::enums::InputPeer::ChannelFromMessage(value) => {
+            Some(peer_id_string(PeerKind::Channel, value.channel_id))
+        }
+        _ => None,
+    }
 }
 
 fn notify_new_message(app: &AppHandle, message: &Message) {
@@ -1446,10 +1497,14 @@ fn message_to_item(message: &Message) -> MessageItem {
     let sender_name = if message.outgoing() {
         String::new()
     } else {
-        message.sender().map(peer_title).unwrap_or_default()
+        message
+            .sender()
+            .map(|peer| peer_title(&peer))
+            .unwrap_or_default()
     };
     let peer_id = message.peer_id().bare_id_unchecked().to_string();
-    let mut item = MessageItem {
+
+    MessageItem {
         id: message.id(),
         peer_id,
         text: text.clone(),
@@ -1459,12 +1514,7 @@ fn message_to_item(message: &Message) -> MessageItem {
         media: media.clone(),
         service: message.action().is_some() && text.is_empty() && media.is_none(),
         buttons: reply_buttons(message),
-    };
-    if let Some(loaded) = message.fetched_in {
-        item.peer_id = loaded.bare_id_unchecked().to_string();
     }
-    let _ = &message.raw;
-    item
 }
 
 fn media_info(media: &Media) -> Option<MediaInfo> {
