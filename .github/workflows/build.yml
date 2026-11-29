@@ -58,6 +58,10 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Check Rust
+        working-directory: src-tauri
+        run: cargo check --verbose
+
       - name: Build and package
         run: npx tauri build --bundles ${{ matrix.bundles }} --ci
         env:
