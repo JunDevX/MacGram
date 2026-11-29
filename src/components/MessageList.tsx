@@ -270,7 +270,7 @@ export function MessageList({
             const grouped = sameGroup(previous);
             const last = !sameGroup(next);
             const stickerOnly = message.media?.kind === 'sticker' && !message.text;
-            const showSender = !grouped && !message.out && chat.kind !== 'user' && Boolean(message.senderName);
+            const showSender = !grouped && !message.out && chat.kind === 'group' && Boolean(message.senderName);
 
             return (
               <div

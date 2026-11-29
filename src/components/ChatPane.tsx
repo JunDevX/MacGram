@@ -23,6 +23,7 @@ type Props = {
   onSend: (text: string) => void;
   onSendFile: (path: string) => void;
   onLoadMore: () => void;
+  onBack: () => void;
   onBotButton: (message: MessageItem, data: string) => void;
   onTgLink: (target: { tg?: number | null; username?: string | null; url: string }) => void;
   onOpenPeer: (info: PeerInfo, chat: ChatItem) => void;
@@ -46,6 +47,7 @@ export function ChatPane({
   onSend,
   onSendFile,
   onLoadMore,
+  onBack,
   onBotButton,
   onTgLink,
   onOpenPeer,
@@ -153,34 +155,39 @@ export function ChatPane({
   return (
     <section className={`chat-pane kind-${chat.kind}`}>
       <header className="chat-header">
-        <button className="chat-header-main" onClick={() => setInfoOpen(true)} title="Информация о чате">
-          <Avatar
-            peerId={chat.id}
-            title={chat.title}
-            size={44}
-            premium={chat.premium}
-            online={chat.kind === 'user' ? chat.online : undefined}
-          />
-          <span className="chat-header-text">
-            <span className="chat-header-title">
-              {chat.title}
-              {chat.verified && (
-                <span className="verified" title="Подтверждённый аккаунт">
-                  <Icon name="check" size={8} />
-                </span>
-              )}
-              {chat.kind === 'user' && zapi >= 3 && (
-                <span className="zapi inline" title={`Ваш zapi: ${zapi} дней подряд`}>
-                  <Icon name="flame" size={13} strokeWidth={1.6} />
-                </span>
-              )}
+        <div className="chat-header-pill">
+          <button className="chat-back" onClick={onBack} aria-label="Закрыть чат" title="К списку чатов">
+            <Icon name="chevronLeft" size={17} />
+          </button>
+          <button className="chat-header-main" onClick={() => setInfoOpen(true)} title="Информация о чате">
+            <Avatar
+              peerId={chat.id}
+              title={chat.title}
+              size={38}
+              premium={chat.premium}
+              online={chat.kind === 'user' ? chat.online : undefined}
+            />
+            <span className="chat-header-text">
+              <span className="chat-header-title">
+                {chat.title}
+                {chat.verified && (
+                  <span className="verified" title="Подтверждённый аккаунт">
+                    <Icon name="check" size={8} />
+                  </span>
+                )}
+                {chat.kind === 'user' && zapi >= 3 && (
+                  <span className="zapi inline" title={`Ваш zapi: ${zapi} дней подряд`}>
+                    <Icon name="flame" size={13} strokeWidth={1.6} />
+                  </span>
+                )}
+              </span>
+              <small>{subtitle}</small>
             </span>
-            <small>{subtitle}</small>
-          </span>
-        </button>
+          </button>
+        </div>
         <div className="chat-header-tools">
           <button
-            className={`round-btn ghost${searchOpen ? ' active' : ''}`}
+            className={`round-btn ghost glass${searchOpen ? ' active' : ''}`}
             onClick={() => {
               setSearchOpen((value) => !value);
               setQuery('');
@@ -190,11 +197,8 @@ export function ChatPane({
           >
             <Icon name="search" size={17} />
           </button>
-          <button className="round-btn ghost" onClick={() => setInfoOpen(true)} aria-label="Информация" title="Инфо">
-            <Icon name="info" size={17} />
-          </button>
           <button
-            className="round-btn ghost"
+            className="round-btn ghost glass"
             onClick={(event) => {
               const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
               setMenu({ x: rect.right, y: rect.bottom, toward: 'bottom' });
@@ -233,6 +237,7 @@ export function ChatPane({
 
       <div className="chat-wallpaper">
         <MessageList
+          key={chat.id}
           peerId={chat.id}
           messages={visible}
           loading={loading}
@@ -655,7 +660,7 @@ function MenuShell({
           width,
         };
   return (
-    <div className="context-menu chat-actions" style={style}>
+    <div className="context-menu chat-actions unfold" style={style}>
       <div onClick={onClose}>{children}</div>
     </div>
   );

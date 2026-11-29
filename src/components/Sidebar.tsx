@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ChatItem, FolderItem, Prefs, UpdateInfo } from '../types';
 import { formatListDate } from '../api';
 import { Avatar } from './Avatar';
 import { Icon } from './Icons';
 import { UpdateBanner } from './UpdateBanner';
 import { useZapi } from '../zapi';
+import { toast } from '../toast';
 
 type SmartFolder = 'personal' | 'groups' | 'channels' | 'unread';
 type FolderKey = 'all' | number | SmartFolder;
@@ -19,6 +20,7 @@ type Props = {
   downloading: boolean;
   prefs: Prefs;
   onSelect: (id: string) => void;
+  onSettings: () => void;
   onInstall: () => void;
   onDismissUpdate: () => void;
 };
@@ -59,7 +61,7 @@ function ZapiFlame({ peerId }: { peerId: string }) {
       title={`Ваш zapi: ${days} дней подряд`}
     >
       <span className="zapi-flame">
-        <Icon name="flame" size={13} filled={false} strokeWidth={1.6} />
+        <Icon name="flame" size={12} filled={false} strokeWidth={1.6} />
       </span>
       <span className="zapi-label">{days >= 30 ? 'Ваш zapi' : `Ваш zapi · ${days}`}</span>
     </span>
@@ -91,8 +93,8 @@ function ChatRow({
         premium={chat.premium}
         online={isPrivate ? chat.online : undefined}
       />
-      <div className="chat-body">
-        <div className="chat-line">
+      <span className="chat-body">
+        <span className="chat-line">
           <span className="chat-name">{chat.title}</span>
           {chat.verified && (
             <span className="verified" title="Подтверждённый аккаунт">
@@ -100,19 +102,20 @@ function ChatRow({
             </span>
           )}
           {chat.muted && <Icon name="bellOff" size={12} className="chat-muted" />}
-          <span className="chat-date">{formatListDate(chat.date)}</span>
-        </div>
-        <div className="chat-line">
+        </span>
+        <span className="chat-line preview-line">
           <span className="chat-preview">{chat.preview || 'Нет сообщений'}</span>
           {chat.kind === 'user' && <ZapiFlame peerId={chat.id} />}
-          {chat.unread > 0 ? (
-            <span className={`badge${chat.muted ? ' muted' : ''}`}>{chat.unread > 99 ? '99+' : chat.unread}</span>
-          ) : (
-            chat.pinned && <Icon name="pin" size={11} className="chat-pin" />
-          )}
-        </div>
-      </div>
-      {chat.pinned && <span className="chat-pin-edge" aria-hidden="true" />}
+        </span>
+      </span>
+      <span className="chat-side">
+        <span className="chat-date">{formatListDate(chat.date)}</span>
+        {chat.unread > 0 ? (
+          <span className={`badge${chat.muted ? ' muted' : ''}`}>{chat.unread > 99 ? '99+' : chat.unread}</span>
+        ) : chat.pinned ? (
+          <Icon name="pin" size={12} className="chat-pin" />
+        ) : null}
+      </span>
     </button>
   );
 }
@@ -127,6 +130,7 @@ export function Sidebar({
   downloading,
   prefs,
   onSelect,
+  onSettings,
   onInstall,
   onDismissUpdate,
 }: Props) {
@@ -134,6 +138,12 @@ export function Sidebar({
   const [folder, setFolder] = useState<FolderKey>('all');
   const [menu, setMenu] = useState<{ chat: ChatItem; x: number; y: number } | null>(null);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [indicator, setIndicator] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
+  const tabsRef = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -175,6 +185,30 @@ export function Sidebar({
       })),
     ];
   }, [folders]);
+
+  useLayoutEffect(() => {
+    const host = tabsRef.current;
+    if (!host) return;
+    let frame = 0;
+    const measure = () => {
+      const button = host.querySelector<HTMLElement>(`[data-folder="${String(folder)}"]`);
+      if (!button) return;
+      setIndicator({ left: button.offsetLeft, width: button.offsetWidth, ready: true });
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    };
+    measure();
+    schedule();
+    const observer = new ResizeObserver(schedule);
+    observer.observe(host);
+    for (const tab of host.querySelectorAll<HTMLElement>('.folder-tab')) observer.observe(tab);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [folder, tabs]);
 
   const matches = (chat: ChatItem) => {
     if (folder === 'all') return true;
@@ -222,7 +256,9 @@ export function Sidebar({
   );
   const visible = archiveOpen ? filtered : filtered.filter((chat) => !archived.includes(chat));
   const activeFolder = typeof folder === 'number' ? folders.find((item) => item.id === folder) : null;
-  const totalUnread = chats.reduce((sum, chat) => sum + chat.unread, 0);
+
+  const unavailable = (label: string) =>
+    toast(`«${label}» меняется только в официальном клиенте Telegram.`, 'info', label);
 
   return (
     <div className="chats-view">
@@ -238,12 +274,13 @@ export function Sidebar({
 
       <header className="sidebar-top">
         <div className="sidebar-title">
-          <span>{network === 'syncing' ? 'Обновляем…' : network === 'offline' ? 'Нет сети' : 'Чаты'}</span>
-          {totalUnread > 0 && <em>{totalUnread > 99 ? '99+' : totalUnread}</em>}
+          <span className="sidebar-heading">{network === 'syncing' ? 'Обновляем' : network === 'offline' ? 'Нет сети' : 'Чаты'}</span>
           <span className={`network-dot ${network}`} title={network} />
+          <button className="sidebar-action" onClick={onSettings} aria-label="Настройки" title="Настройки">
+            <Icon name="sliders" size={18} />
+          </button>
         </div>
         <label className="search-field">
-          <Icon name="search" size={15} />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -258,12 +295,13 @@ export function Sidebar({
         </label>
       </header>
 
-      <div className="folder-tabs" role="tablist" aria-label="Папки чатов">
+      <div className="folder-tabs" role="tablist" aria-label="Папки чатов" ref={tabsRef}>
         {tabs.map((item) => {
           const unread = countFor(item.key);
           return (
             <button
               key={String(item.key)}
+              data-folder={String(item.key)}
               role="tab"
               aria-selected={folder === item.key}
               className={`folder-tab${folder === item.key ? ' active' : ''}`}
@@ -272,27 +310,28 @@ export function Sidebar({
             >
               {item.emoji && <span className="folder-emoji">{item.emoji}</span>}
               {item.icon && <Icon name={item.icon} size={13} />}
-              {item.label}
+              <span>{item.label}</span>
               {unread > 0 && <i>{unread > 99 ? '99+' : unread}</i>}
             </button>
           );
         })}
+        <span
+          className={`folder-indicator${indicator.ready ? ' ready' : ''}`}
+          style={{ left: indicator.left, width: indicator.width }}
+          aria-hidden="true"
+        />
       </div>
 
-      <div className="chat-list" ref={scroller}>
+      <div className="chat-list" ref={scroller} key={String(folder)}>
         {!archiveOpen && archived.length > 0 && (
           <button className="archive-row" onClick={() => setArchiveOpen(true)}>
-            <span className="archive-icon">
-              <Icon name="archive" size={17} />
-            </span>
             <span className="archive-text">Архив</span>
             <span className="archive-count">{archived.length}</span>
-            <Icon name="chevronRight" size={14} />
           </button>
         )}
         {archiveOpen && (
           <button className="archive-row back" onClick={() => setArchiveOpen(false)}>
-            <Icon name="chevronLeft" size={15} />
+            <Icon name="chevronLeft" size={14} />
             <span className="archive-text">Все чаты</span>
           </button>
         )}
@@ -329,25 +368,25 @@ export function Sidebar({
 
       {menu && (
         <div
-          className="context-menu chat-menu"
-          style={{ left: Math.min(menu.x, window.innerWidth - 240), top: Math.min(menu.y, window.innerHeight - 260) }}
+          className="context-menu chat-menu unfold"
+          style={{ left: Math.min(menu.x, window.innerWidth - 250), top: Math.min(menu.y, window.innerHeight - 280) }}
           onClick={(event) => event.stopPropagation()}
         >
           <button onClick={() => { onSelect(menu.chat.id); setMenu(null); }}>
             <Icon name="chat" size={16} /> Открыть
           </button>
-          <button onClick={() => setMenu(null)}>
+          <button onClick={() => { unavailable(menu.chat.muted ? 'Включить уведомления' : 'Без звука'); setMenu(null); }}>
             <Icon name={menu.chat.muted ? 'bell' : 'bellOff'} size={16} />{' '}
             {menu.chat.muted ? 'Включить уведомления' : 'Без звука'}
           </button>
-          <button onClick={() => setMenu(null)}>
+          <button onClick={() => { unavailable(menu.chat.pinned ? 'Открепить' : 'Закрепить'); setMenu(null); }}>
             <Icon name="pin" size={16} /> {menu.chat.pinned ? 'Открепить' : 'Закрепить'}
           </button>
-          <button onClick={() => setMenu(null)}>
+          <button onClick={() => { unavailable('Отметить прочитанным'); setMenu(null); }}>
             <Icon name="check" size={16} /> Отметить прочитанным
           </button>
           <div className="context-sep" />
-          <button className="danger" onClick={() => setMenu(null)}>
+          <button className="danger" onClick={() => { unavailable('Удалить чат'); setMenu(null); }}>
             <Icon name="trash" size={16} /> Удалить чат
           </button>
         </div>

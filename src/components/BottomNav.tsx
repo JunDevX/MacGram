@@ -77,7 +77,8 @@ export function BottomNav({ section, unread, prefs, profileName, profileId, onSe
                 setDragging(null);
               }}
               aria-current={active ? 'page' : undefined}
-              title={`${META[tab].label} — ПКМ: скрыть, потяните: поменять порядок`}
+              aria-label={META[tab].label}
+              title={META[tab].label}
             >
               <span className="nav-icon">
                 {tab === 'profile' ? (

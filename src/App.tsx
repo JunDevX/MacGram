@@ -1,6 +1,5 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
-  AppInfo,
   AuthState,
   ChatItem,
   FolderItem,
@@ -11,13 +10,12 @@ import type {
   Settings as SettingsModel,
   UpdateInfo,
 } from './types';
-import { APP_BUILD } from './constants';
 import { api } from './api';
 import { applyTheme } from './theme';
 import { getPrefs, setPrefs, usePrefs } from './prefs';
 import { forgetBrokenZapi, trackHistory, trackMessage } from './zapi';
 import { ToastHost, toast } from './toast';
-import { TitleBar } from './components/TitleBar';
+import { WindowStrip } from './components/WindowStrip';
 import { Sidebar } from './components/Sidebar';
 import { BottomNav } from './components/BottomNav';
 import { ChatPane } from './components/ChatPane';
@@ -58,7 +56,6 @@ function Splash() {
 
 export default function App() {
   const prefs = usePrefs();
-  const [info, setInfo] = useState<AppInfo | null>(null);
   const [settings, setSettings] = useState<SettingsModel | null>(null);
   const [auth, setAuth] = useState<AuthState>({ status: 'loading' });
   const [chats, setChats] = useState<ChatItem[]>([]);
@@ -135,7 +132,6 @@ export default function App() {
     let disposed = false;
     const unsubs: Array<() => void> = [];
 
-    api.app.info().then(setInfo).catch(() => undefined);
     api.settings.get().then(setSettings).catch((err) => toast(String(err), 'error'));
     api.auth
       .state()
@@ -537,11 +533,26 @@ export default function App() {
   const profile: Profile | undefined = auth.profile;
   const online = auth.status === 'ready';
 
-  if (!settings) return <Splash />;
+  if (!settings)
+    return (
+      <div className="app">
+        <WindowStrip />
+        <Splash />
+      </div>
+    );
 
   const toggleSettings = () => {
     if (auth.status === 'ready') setSection((prev) => (prev === 'settings' ? 'chats' : 'settings'));
     else setOverlaySettings((value) => !value);
+  };
+
+  const closeChat = () => {
+    activeRef.current = null;
+    loadToken.current += 1;
+    setActiveId(null);
+    setMessages([]);
+    setHasMore(false);
+    setLoadingMessages(false);
   };
 
   const setThemeMode = (mode: SettingsModel['themeMode']) => {
@@ -550,19 +561,12 @@ export default function App() {
 
   return (
     <div className="app" data-section={section}>
-      <TitleBar
-        build={info?.build ?? APP_BUILD}
-        onSettings={toggleSettings}
-        settingsOpen={section === 'settings' || overlaySettings}
-        profile={profile}
-        onProfile={() => setSection('profile')}
-        unread={totalUnread}
-      />
-
+      {auth.status !== 'ready' && <WindowStrip />}
       <main className="app-body">
         {auth.status === 'ready' ? (
           <div className="workspace">
             <aside className="sidebar">
+              <WindowStrip />
               <div className="sidebar-body" key={section}>
                 {section === 'chats' && (
                   <Sidebar
@@ -575,6 +579,7 @@ export default function App() {
                     updateProgress={downloadProgress}
                     downloading={downloading}
                     onSelect={openChat}
+                    onSettings={toggleSettings}
                     onInstall={installUpdate}
                     onDismissUpdate={() => setUpdateDismissed(true)}
                   />
@@ -624,6 +629,7 @@ export default function App() {
             </aside>
 
             <ChatPane
+              key={activeId ?? 'empty'}
               chat={activeChat}
               messages={messages}
               loading={loadingMessages}
@@ -634,6 +640,7 @@ export default function App() {
               onSend={sendMessage}
               onSendFile={sendFile}
               onLoadMore={loadMore}
+              onBack={closeChat}
               onBotButton={pressBotButton}
               onTgLink={resolveTarget}
               onOpenPeer={openPeer}

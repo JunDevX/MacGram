@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Prefs, Profile, ProxyConfig, Settings as SettingsModel, ThemeMode } from '../types';
-import { APP_BUILD, REPO_URL } from '../constants';
+import { APP_BUILD, DEV_CHAT_URL, REPO_URL, SITE_URL } from '../constants';
 import { api } from '../api';
 import { getPrefs, setPrefs } from '../prefs';
 import { parseTelegramTheme } from '../theme';
@@ -711,9 +711,43 @@ export function Settings({
         >
           <Icon name="logout" size={16} /> Выйти из аккаунта
         </button>
+
         <p className="settings-footer">
           Telegram-клиент в эстетике macOS · {getPrefs().accent ? '' : ''}build {APP_BUILD}
         </p>
+
+        <div className="settings-links">
+          <button className="settings-link" onClick={() => api.app.openExternal(DEV_CHAT_URL)}>
+            <span className="link-icon">
+              <Icon name="send" size={15} />
+            </span>
+            <span className="link-text">
+              <b>Telegram разработчиков</b>
+              <small>@zapl_programing</small>
+            </span>
+            <Icon name="share" size={14} className="link-external" />
+          </button>
+          <button className="settings-link" onClick={() => api.app.openExternal(REPO_URL)}>
+            <span className="link-icon">
+              <Icon name="github" size={15} />
+            </span>
+            <span className="link-text">
+              <b>GitHub репозиторий</b>
+              <small>JunDevX/MacGram</small>
+            </span>
+            <Icon name="share" size={14} className="link-external" />
+          </button>
+          <button className="settings-link" onClick={() => api.app.openExternal(SITE_URL)}>
+            <span className="link-icon">
+              <Icon name="globe" size={15} />
+            </span>
+            <span className="link-text">
+              <b>Официальный сайт</b>
+              <small>macgram.zaplcorp.ru</small>
+            </span>
+            <Icon name="share" size={14} className="link-external" />
+          </button>
+        </div>
       </div>
     </section>
   );
