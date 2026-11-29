@@ -1,72 +1,70 @@
 :root {
-  --font-ui: "Inter Variable", "Inter", "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "Roboto", system-ui,
-    -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --font-text: "Inter Variable", "Inter", "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "Roboto", system-ui,
-    -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-ui: "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Inter Variable", "Inter",
+    "Segoe UI Variable Text", "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif;
+  --font-text: "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Inter Variable", "Inter",
+    "Segoe UI Variable Text", "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif;
 
-  --bg: #eef1f6;
-  --sidebar: #ffffff;
+  --bg: #e7e8ec;
+  --sidebar: rgba(246, 246, 248, 0.88);
   --panel: #ffffff;
   --panel-solid: #ffffff;
-  --text: #0f1419;
-  --text-2: #6b7684;
-  --line: rgba(15, 20, 25, 0.08);
-  --chat-bg: #eef5ec;
+  --text: #1b1c1f;
+  --text-2: #70737b;
+  --line: rgba(0, 0, 0, 0.075);
+  --chat-bg: #f2f3f5;
 
   --accent: #3f9f47;
   --on-accent: #ffffff;
-  --accent-soft: rgba(63, 159, 71, 0.14);
-  --accent-line: rgba(63, 159, 71, 0.32);
+  --accent-soft: rgba(63, 159, 71, 0.12);
+  --accent-line: rgba(63, 159, 71, 0.28);
   --link: #2f8f45;
 
   --bubble-in: #ffffff;
-  --bubble-in-text: #0f1419;
-  --bubble-out: #e8fbdc;
-  --bubble-out-text: #1b2a17;
+  --bubble-in-text: #1b1c1f;
+  --bubble-out: #e9fbd9;
+  --bubble-out-text: #1d2a17;
 
   --card: #ffffff;
-  --card-2: #f4f6fa;
-  --hover: rgba(15, 20, 25, 0.05);
-  --active: rgba(15, 20, 25, 0.09);
-  --shadow-1: 0 1px 2px rgba(16, 24, 40, 0.06), 0 8px 24px rgba(16, 24, 40, 0.06);
-  --shadow-2: 0 18px 60px rgba(14, 22, 38, 0.22);
-  --shadow-nav: 0 10px 30px rgba(16, 24, 40, 0.12);
+  --card-2: #f4f5f7;
+  --hover: rgba(0, 0, 0, 0.045);
+  --active: rgba(0, 0, 0, 0.08);
+  --shadow-1: 0 0 0 0.5px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.06);
+  --shadow-2: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 18px 48px rgba(0, 0, 0, 0.24);
+  --shadow-nav: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 8px 26px rgba(0, 0, 0, 0.14);
 
-  --radius-xl: 26px;
-  --radius-lg: 20px;
-  --radius-md: 14px;
-  --radius-sm: 10px;
+  --radius-xl: 22px;
+  --radius-lg: 16px;
+  --radius-md: 11px;
+  --radius-sm: 8px;
   --avatar-radius: 50%;
   --msg-scale: 1;
-  --wallpaper: radial-gradient(120% 120% at 12% 0%, #dff1e6 0%, transparent 60%),
-    radial-gradient(100% 120% at 100% 100%, #e7ecfa 0%, transparent 55%), linear-gradient(180deg, #f6f9f7, #edf2f7);
+  --wallpaper: linear-gradient(180deg, #eef0f2 0%, #e9ebee 100%);
 }
 
 :root[data-theme="dark"] {
-  --bg: #0c0f14;
-  --sidebar: #14171d;
-  --panel: #14171d;
-  --panel-solid: #14171d;
-  --text: #eef1f6;
-  --text-2: #8d97a6;
-  --line: rgba(255, 255, 255, 0.08);
-  --chat-bg: #10151a;
+  --bg: #101114;
+  --sidebar: rgba(28, 30, 34, 0.9);
+  --panel: #1c1e22;
+  --panel-solid: #1c1e22;
+  --text: #eceef2;
+  --text-2: #969aa3;
+  --line: rgba(255, 255, 255, 0.075);
+  --chat-bg: #131518;
 
-  --bubble-in: #1c2129;
-  --bubble-in-text: #eef1f6;
-  --bubble-out: #1f3b27;
-  --bubble-out-text: #e6f6e4;
+  --bubble-in: #24272c;
+  --bubble-in-text: #eceef2;
+  --bubble-out: #1e3a2a;
+  --bubble-out-text: #e9f6e4;
 
-  --card: #181c23;
-  --card-2: #1c2129;
-  --hover: rgba(255, 255, 255, 0.06);
-  --active: rgba(255, 255, 255, 0.1);
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 30px rgba(0, 0, 0, 0.35);
-  --shadow-2: 0 24px 70px rgba(0, 0, 0, 0.6);
-  --shadow-nav: 0 14px 34px rgba(0, 0, 0, 0.5);
+  --card: #23262b;
+  --card-2: #1f2226;
+  --hover: rgba(255, 255, 255, 0.055);
+  --active: rgba(255, 255, 255, 0.09);
+  --shadow-1: 0 0 0 0.5px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 20px 56px rgba(0, 0, 0, 0.62);
+  --shadow-nav: 0 0 0 0.5px rgba(0, 0, 0, 0.6), 0 10px 28px rgba(0, 0, 0, 0.5);
 
-  --wallpaper: radial-gradient(120% 120% at 10% 0%, #12241c 0%, transparent 55%),
-    radial-gradient(110% 120% at 100% 100%, #101a2c 0%, transparent 55%), linear-gradient(180deg, #0d1216, #0a0d11);
+  --wallpaper: linear-gradient(180deg, #14161a 0%, #101215 100%);
 }
 
 :root[data-avatar="squircle"] {
@@ -86,6 +84,9 @@ body,
 
 body {
   font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.45;
+  letter-spacing: -0.008em;
   font-feature-settings: "cv11", "ss01";
   background: var(--bg);
   color: var(--text);
@@ -282,8 +283,9 @@ h4 {
   flex-direction: column;
   min-height: 0;
   background: var(--sidebar);
+  backdrop-filter: blur(28px) saturate(1.2);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-1);
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.09), 0 1px 1px rgba(0, 0, 0, 0.04);
   border: 1px solid var(--line);
   overflow: hidden;
   position: relative;
@@ -809,12 +811,13 @@ h4 {
   align-items: stretch;
   justify-content: space-around;
   gap: 2px;
-  padding: 6px;
-  border-radius: 20px;
-  background: var(--card-2);
+  padding: 5px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--card-2) 92%, transparent);
+  backdrop-filter: blur(20px) saturate(1.15);
   border: 1px solid var(--line);
-  box-shadow: var(--shadow-nav);
-  min-height: 60px;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.06);
+  min-height: 56px;
 }
 
 .nav-tab {
@@ -826,10 +829,11 @@ h4 {
   gap: 3px;
   min-width: 0;
   padding: 5px 4px;
-  border-radius: 16px;
+  border-radius: 11px;
   color: var(--text-2);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 600;
+  letter-spacing: -0.01em;
   transition: color 0.15s, background 0.15s, transform 0.15s, opacity 0.2s;
   cursor: pointer;
 }
@@ -993,11 +997,12 @@ h4 {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 12px;
-  background: var(--panel);
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  backdrop-filter: blur(20px) saturate(1.15);
   border-bottom: 1px solid var(--line);
   flex-shrink: 0;
-  min-height: 62px;
+  min-height: 54px;
   z-index: 2;
 }
 
@@ -1151,7 +1156,7 @@ h4 {
     transparent 1.8px
   );
   background-size: 260px 260px;
-  opacity: 0.35;
+  opacity: 0.22;
 }
 
 .messages {
@@ -1274,21 +1279,22 @@ h4 {
 }
 
 .message-row.grouped {
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
 .message-row.tail {
-  margin-bottom: 6px;
+  margin-bottom: 7px;
 }
 
 .bubble {
   position: relative;
-  max-width: min(560px, 74%);
-  padding: 7px 11px 7px 12px;
-  border-radius: 16px;
-  font-size: calc(14.2px * var(--msg-scale));
-  line-height: 1.38;
-  box-shadow: 0 1px 1px rgba(16, 24, 40, 0.07);
+  max-width: min(540px, 72%);
+  padding: 6px 11px 7px 12px;
+  border-radius: 17px;
+  font-size: calc(15px * var(--msg-scale));
+  line-height: 1.36;
+  letter-spacing: -0.003em;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.06);
   min-width: 74px;
   word-break: break-word;
   overflow-wrap: anywhere;
@@ -1298,23 +1304,23 @@ h4 {
 .bubble.in {
   background: var(--bubble-in);
   color: var(--bubble-in-text);
-  border-bottom-left-radius: 16px;
+  border-bottom-left-radius: 17px;
 }
 
 .bubble.out {
   background: var(--bubble-out);
   color: var(--bubble-out-text);
-  border-bottom-right-radius: 16px;
+  border-bottom-right-radius: 17px;
 }
 
 .message-row.in.tail .bubble,
 .message-row.in:last-child .bubble {
-  border-bottom-left-radius: 6px;
+  border-bottom-left-radius: 7px;
 }
 
 .message-row.out.tail .bubble,
 .message-row.out:last-child .bubble {
-  border-bottom-right-radius: 6px;
+  border-bottom-right-radius: 7px;
 }
 
 .bubble-sender {
@@ -1589,8 +1595,8 @@ h4 {
   display: flex;
   align-items: flex-end;
   gap: 4px;
-  padding: 5px 6px 5px 4px;
-  border-radius: 22px;
+  padding: 4px 5px 4px 3px;
+  border-radius: 19px;
   background: var(--card-2);
   border: 1px solid var(--line);
   transition: box-shadow 0.18s, border-color 0.18s, background 0.18s;
@@ -1609,9 +1615,9 @@ h4 {
   outline: none;
   resize: none;
   background: transparent;
-  padding: 9px 4px;
-  font-size: calc(14px * var(--msg-scale));
-  line-height: 1.35;
+  padding: 8px 4px;
+  font-size: calc(14.5px * var(--msg-scale));
+  line-height: 1.34;
   max-height: 140px;
   color: var(--text);
   user-select: text;
@@ -1672,7 +1678,7 @@ h4 {
   box-shadow: var(--shadow-2);
   overflow: hidden;
   z-index: 40;
-  animation: picker-in 0.18s ease;
+  animation: picker-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes picker-in {
@@ -1824,18 +1830,20 @@ h4 {
   position: fixed;
   z-index: 61;
   min-width: 200px;
-  background: var(--panel-solid);
+  background: color-mix(in srgb, var(--panel-solid) 94%, transparent);
+  backdrop-filter: blur(24px) saturate(1.2);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 12px;
   box-shadow: var(--shadow-2);
-  padding: 6px;
-  animation: menu-in 0.14s ease;
+  padding: 5px;
+  transform-origin: top center;
+  animation: menu-in 0.16s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes menu-in {
   from {
     opacity: 0;
-    transform: scale(0.96);
+    transform: scale(0.95) translateY(-4px);
   }
 }
 
@@ -2015,15 +2023,16 @@ h4 {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: var(--panel-solid);
+  background: color-mix(in srgb, var(--panel-solid) 96%, transparent);
+  backdrop-filter: blur(24px) saturate(1.15);
   box-shadow: var(--shadow-2);
-  animation: slide-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: slide-in 0.26s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes slide-in {
   from {
-    transform: translateX(40px);
-    opacity: 0.6;
+    transform: translateX(28px);
+    opacity: 0;
   }
 }
 
@@ -2380,13 +2389,13 @@ h4 {
   align-items: flex-start;
   gap: 10px;
   padding: 11px 12px 12px;
-  border-radius: 16px;
+  border-radius: 14px;
   background: rgba(28, 32, 40, 0.92);
   color: #f4f6fa;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(14px);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.32), inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(18px) saturate(1.2);
   overflow: hidden;
-  animation: toast-in 0.32s cubic-bezier(0.18, 0.9, 0.25, 1.15);
+  animation: toast-in 0.34s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 :root[data-theme="light"] .toast {

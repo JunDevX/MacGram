@@ -2754,7 +2754,7 @@ dependencies = [
 
 [[package]]
 name = "macgram"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "aes 0.8.4",
  "futures-util",

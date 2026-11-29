@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatItem, MediaInfo, MessageItem } from './types';
 import { ALL_EMOJI, EMOJI_PACKS, isKnownEmoji } from './emoji';
+import { Icon } from './components/Icons';
 
 export type Segment =
   | { type: 'text'; value: string }
@@ -178,7 +179,7 @@ export function EmojiPicker({ onPick, onClose, premiumPacks, onPremium }: Picker
     <div className="emoji-picker" onClick={(event) => event.stopPropagation()}>
       <div className="emoji-toolbar">
         <button className={tab === 'recent' ? 'active' : ''} onClick={() => setTab('recent')} title="Недавние">
-            <span>🕘</span>
+          <Icon name="clock" size={15} />
         </button>
         {EMOJI_PACKS.map((pack) => (
           <button
@@ -197,7 +198,7 @@ export function EmojiPicker({ onPick, onClose, premiumPacks, onPremium }: Picker
           spellCheck={false}
         />
         <button className="emoji-close" onClick={onClose} title="Закрыть">
-          ✕
+          <Icon name="close" size={13} />
         </button>
       </div>
 
@@ -232,7 +233,9 @@ export function EmojiPicker({ onPick, onClose, premiumPacks, onPremium }: Picker
             <div className="emoji-pack-list">
               {premiumPacks.slice(0, 12).map((pack) => (
                 <button key={pack.id} className="emoji-pack">
-                  <span className="emoji-pack-cover">{pack.kind === 'emoji' ? '😀' : '📦'}</span>
+                  <span className="emoji-pack-cover">
+              <Icon name={pack.kind === 'emoji' ? 'emoji' : 'sticker'} size={16} />
+            </span>
                   <span className="emoji-pack-text">
                     <b>{pack.title}</b>
                     <small>{pack.count} · {pack.kind === 'emoji' ? 'эмодзи' : 'стикеры'}</small>

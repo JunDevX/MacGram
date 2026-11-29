@@ -229,7 +229,7 @@ export function ThemeStudio({ settings, onApply, onClose }: Props) {
                 Привет! Как тебе новая тема? <span style={{ color: colors.windowSubTextFg }}>10:04</span>
               </div>
               <div className="sp-bubble out" style={{ background: colors.msgOutBg, color: colors.msgOutFg }}>
-                Огонь 🔥 <a style={{ color: colors.windowActiveTextFg }}>t.me/macgram</a>
+                Отличная тема <a style={{ color: colors.windowActiveTextFg }}>t.me/macgram</a>
               </div>
               <div className="sp-compose" style={{ background: colors.msgComposeBg, color: colors.windowSubTextFg }}>
                 Написать сообщение…

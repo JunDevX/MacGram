@@ -4,13 +4,13 @@ use std::time::Duration;
 
 use grammers_client::client::{LoginToken, PasswordToken};
 use grammers_client::media::Media;
-use grammers_client::message::{InputMessage, Message};
+use grammers_client::message::{InputMessage, InputReactions, Message};
 use grammers_client::peer::{Peer, User};
 use grammers_client::update::Update;
 use grammers_client::{Client, SignInError};
 use grammers_mtsender::{ConnectionParams, SenderPool, UpdatesConfiguration};
 use grammers_session::storages::SqliteSession;
-use grammers_session::types::PeerRef;
+use grammers_session::types::{PeerKind, PeerRef};
 use grammers_tl_types as tl;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_notification::NotificationExt;
@@ -940,8 +940,8 @@ pub async fn peer_info(
         target_message: None,
     };
 
-    match peer_ref {
-        PeerRef::User(_) | PeerRef::UserFromMessage(..) => {
+    match peer_ref.id().kind() {
+        PeerKind::User => {
             let full = client
                 .invoke(&tl::functions::users::GetFullUser {
                     id: peer_ref.into(),
@@ -974,7 +974,7 @@ pub async fn peer_info(
             }
             info.about = Some(full.full_user.about.unwrap_or_default());
         }
-        PeerRef::Channel(_) | PeerRef::ChannelFromMessage(..) => {
+        PeerKind::Channel => {
             let full = client
                 .invoke(&tl::functions::channels::GetFullChannel {
                     channel: peer_ref.into(),
@@ -1008,58 +1008,55 @@ pub async fn peer_info(
             match full.full_chat {
                 tl::enums::ChatFull::Channel(full) => {
                     info.about = Some(full.about);
-                    info.participants = Some(full.participants_count as i64);
-                    info.online = Some(full.online_count as i64);
-                    info.admins = Some(full.admins_count as i64);
-                    info.banned = Some(full.banned_count as i64);
+                    info.participants = full.participants_count.map(i64::from);
+                    info.online = full.online_count.map(i64::from);
+                    info.admins = full.admins_count.map(i64::from);
+                    info.banned = full.banned_count.map(i64::from);
                     info.linked_id = full.linked_chat_id.map(|id| id.to_string());
                 }
                 tl::enums::ChatFull::Chat(full) => {
-                    info.about = Some(full.about.unwrap_or_default());
-                    info.participants = Some(full.participants.participants.len() as i64);
-                    info.online = Some(full.participants.online as i64);
-                    info.admins = Some(full.participants.admins.len() as i64);
+                    info.about = Some(full.about);
+                    info.participants = Some(chat_participant_count(&full.participants));
                 }
             }
         }
-        PeerRef::Chat(_) => {
+        PeerKind::Chat => {
             let full = client
                 .invoke(&tl::functions::messages::GetFullChat {
-                    chat_id: raw_peer_ref_id(peer_ref),
+                    chat_id: i64::from(peer_ref),
                 })
                 .await
                 .map_err(|err| friendly(err.to_string()))?;
             info.kind = "group".to_string();
-            match full {
-                tl::enums::messages::ChatFull::Full(full) => {
-                    if let Some(chat) = full.chats.into_iter().find_map(|value| match value {
-                        tl::enums::Chat::Chat(raw) => Some(raw),
-                        _ => None,
-                    }) {
-                        info.title = Some(chat.title.clone());
-                        info.can_post = !chat.deactivated;
-                        info.is_admin = false;
-                    }
-                    match full.full_chat {
-                        tl::enums::ChatFull::Chat(full) => {
-                            info.about = Some(full.about.unwrap_or_default());
-                            info.participants = Some(full.participants.participants.len() as i64);
-                            info.online = Some(full.participants.online as i64);
-                        }
-                        tl::enums::ChatFull::Channel(full) => {
-                            info.about = Some(full.about);
-                            info.participants = Some(full.participants_count as i64);
-                        }
-                    }
+            let tl::enums::messages::ChatFull::Full(full) = full;
+            if let Some(chat) = full.chats.into_iter().find_map(|value| match value {
+                tl::enums::Chat::Chat(raw) => Some(raw),
+                _ => None,
+            }) {
+                info.title = Some(chat.title.clone());
+                info.can_post = !chat.deactivated;
+                info.is_admin = false;
+            }
+            match full.full_chat {
+                tl::enums::ChatFull::Chat(full) => {
+                    info.about = Some(full.about);
+                    info.participants = Some(chat_participant_count(&full.participants));
                 }
-                _ => {}
+                tl::enums::ChatFull::Channel(full) => {
+                    info.about = Some(full.about);
+                    info.participants = full.participants_count.map(i64::from);
+                }
             }
         }
     }
 
     if let Some(linked) = info.linked_id.clone() {
         if let Ok(id) = linked.parse::<i64>() {
-            if let Some(PeerRef::Channel(_)) = state.peers.lock().await.get(&id).copied() {
+            let linked_ref = state.peers.lock().await.get(&id).copied();
+            if matches!(
+                linked_ref.map(|value| value.id().kind()),
+                Some(PeerKind::Channel)
+            ) {
                 let title = state
                     .contacts
                     .lock()
@@ -1075,6 +1072,13 @@ pub async fn peer_info(
     Ok(info)
 }
 
+fn chat_participant_count(participants: &tl::enums::ChatParticipants) -> i64 {
+    match participants {
+        tl::enums::ChatParticipants::Participants(list) => list.participants.len() as i64,
+        tl::enums::ChatParticipants::Forbidden(_) => 0,
+    }
+}
+
 #[tauri::command]
 pub async fn resolve_peer(
     app: AppHandle,
@@ -1086,66 +1090,29 @@ pub async fn resolve_peer(
     if trimmed.is_empty() {
         return Ok(None);
     }
-    let resolved = client
-        .invoke(&tl::functions::contacts::ResolveUsername { username: trimmed })
+    let peer = client
+        .resolve_username(&trimmed)
         .await
         .map_err(|err| friendly(err.to_string()))?;
-    let tl::enums::contacts::ResolvedPeer::Peer(resolved) = resolved;
-    let peer = resolved.peer;
-    let id = match &peer {
-        tl::enums::Peer::User(value) => value.user_id,
-        tl::enums::Peer::Chat(value) => value.chat_id,
-        tl::enums::Peer::Channel(value) => value.channel_id,
+    let Some(peer) = peer else {
+        return Ok(None);
     };
-    let chat = resolved.chats.into_iter().find_map(|value| match value {
-        tl::enums::Chat::Channel(raw) => Some(ChatItem {
-            id: raw.id.to_string(),
-            title: raw.title,
-            username: raw.username,
-            online: false,
-            can_post: !raw.broadcast
-                || raw.creator
-                || raw
-                    .admin_rights
-                    .as_ref()
-                    .map(|rights| rights.post_messages)
-                    .unwrap_or(false),
-            ..Default::default()
-        }),
-        tl::enums::Chat::Chat(raw) => Some(ChatItem {
-            id: raw.id.to_string(),
-            title: raw.title,
-            online: false,
-            can_post: !raw.deactivated,
-            ..Default::default()
-        }),
-        _ => None,
-    });
-    if chat.is_none() {
-        if let tl::enums::Peer::User(_) = peer {
-            if let Some(user) = resolved.users.into_iter().find_map(|value| match value {
-                tl::enums::User::User(raw) => Some(raw),
-                _ => None,
-            }) {
-                return Ok(Some(ChatItem {
-                    id: user.id.to_string(),
-                    title: [user.first_name.as_deref(), user.last_name.as_deref()]
-                        .into_iter()
-                        .flatten()
-                        .collect::<Vec<_>>()
-                        .join(" ")
-                        .trim()
-                        .to_string(),
-                    username: user.username,
-                    online: matches!(user.status, Some(tl::enums::UserStatus::Online(_))),
-                    can_post: true,
-                    ..Default::default()
-                }));
-            }
-        }
-    }
-    let _ = id;
-    Ok(chat)
+    Ok(Some(ChatItem {
+        id: peer_id_of(&peer).to_string(),
+        title: peer_title(&peer),
+        preview: String::new(),
+        date: 0,
+        unread: 0,
+        pinned: false,
+        muted: false,
+        kind: peer_kind(&peer).to_string(),
+        premium: peer_premium(&peer),
+        verified: peer_verified(&peer),
+        read_outbox: 0,
+        username: peer_username(&peer),
+        online: peer_online(&peer),
+        can_post: peer_can_post(&peer),
+    }))
 }
 
 #[tauri::command]
@@ -1187,24 +1154,15 @@ pub async fn send_reaction(
 ) -> Result<(), String> {
     let client = ensure_connected(&app, &state).await?;
     let peer_ref = peer_ref_for(&state, &peer_id).await?;
-    let request = tl::functions::messages::SendReaction {
-        big: false,
-        add_to_recent: true,
-        peer: peer_ref.into(),
-        msg_id: message_id,
-        reaction: Some(vec![tl::enums::Reaction::Emoji(tl::types::ReactionEmoji {
-            emoticon: emoji,
-        })]),
-    };
     client
-        .invoke(&request)
+        .send_reactions(
+            peer_ref,
+            message_id,
+            InputReactions::emoticon(emoji).add_to_recent(),
+        )
         .await
         .map_err(|err| friendly(err.to_string()))?;
     Ok(())
-}
-
-fn raw_peer_ref_id(peer_ref: PeerRef) -> i64 {
-    peer_ref.bare_id_unchecked()
 }
 
 async fn fetch_message(

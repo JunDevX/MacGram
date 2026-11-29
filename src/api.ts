@@ -83,8 +83,8 @@ export function formatDay(seconds: number): string {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const target = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
   const diff = Math.round((today - target) / 86_400_000);
-  if (diff === 0) return 'РЎРµРіРѕРґРЅСЏ';
-  if (diff === 1) return 'Р’С‡РµСЂР°';
+  if (diff === 0) return 'Сегодня';
+  if (diff === 1) return 'Вчера';
   return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
 }
 
@@ -100,8 +100,8 @@ export function formatListDate(seconds: number): string {
 
 export function formatSize(bytes?: number): string {
   if (!bytes) return '';
-  if (bytes < 1024) return `${bytes} Р‘`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} РљР‘`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} РњР‘`;
-  return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} Р“Р‘`;
+  if (bytes < 1024) return `${bytes} Б`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} КБ`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} МБ`;
+  return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} ГБ`;
 }

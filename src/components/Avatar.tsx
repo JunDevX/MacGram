@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
+import { Icon } from './Icons';
 
 type Props = {
   peerId: string;
@@ -79,7 +80,7 @@ export function Avatar({ peerId, title, size = 42, premium, online, className }:
       )}
       {premium && (
         <i className="avatar-premium" title="Telegram Premium">
-          ★
+          <Icon name="star" size={Math.max(8, Math.round(size * 0.2))} strokeWidth={1.6} />
         </i>
       )}
       {online && (

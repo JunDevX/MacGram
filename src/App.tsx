@@ -38,7 +38,18 @@ type ChatCache = {
 function Splash() {
   return (
     <div className="splash">
-        <div className="splash-mark">✦</div>
+      <div className="splash-mark">
+        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+          <path
+            d="M21 3 10.5 13.5M21 3l-6.4 18-4.1-8.5L2 8.4 21 3Z"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </div>
       <p>MacGram</p>
       <span className="spinner" />
     </div>
