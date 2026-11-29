@@ -214,7 +214,7 @@ async fn ensure_connected(app: &AppHandle, state: &TgState) -> Result<Client, St
                             Some((raw_peer_id(&update.peer), update.max_id))
                         }
                         tl::enums::Update::ReadChannelOutbox(update) => {
-                            Some((update.channel_id, update.max_id))
+                            Some((-update.channel_id - 1_000_000_000_000, update.max_id))
                         }
                         _ => None,
                     };
@@ -482,6 +482,7 @@ pub async fn list_chats(
             tl::enums::Dialog::Dialog(raw) => {
                 (raw.unread_count, raw.pinned, raw.read_outbox_max_id)
             }
+            tl::enums::Dialog::Folder(raw) => (raw.unread_count, raw.pinned, raw.read_outbox_max_id),
             _ => (0, false, 0),
         };
 
@@ -940,7 +941,7 @@ pub async fn peer_info(
         target_message: None,
     };
 
-    match peer_ref.id().kind() {
+    match peer_ref.id.kind() {
         PeerKind::User => {
             let full = client
                 .invoke(&tl::functions::users::GetFullUser {
@@ -972,7 +973,7 @@ pub async fn peer_info(
                     _ => 0,
                 });
             }
-            info.about = Some(full.full_user.about.unwrap_or_default());
+            info.about = full.full_user.about.map(|about| about.text);
         }
         PeerKind::Channel => {
             let full = client
@@ -1001,7 +1002,8 @@ pub async fn peer_info(
                     || channel
                         .admin_rights
                         .as_ref()
-                        .map(|rights| rights.post_messages)
+                        .and_then(admin_rights_flag)
+                        .map(|rights| rights.post_messages.unwrap_or(false))
                         .unwrap_or(false);
                 info.is_admin = channel.creator || channel.admin_rights.is_some();
             }
@@ -1012,7 +1014,7 @@ pub async fn peer_info(
                     info.online = full.online_count.map(i64::from);
                     info.admins = full.admins_count.map(i64::from);
                     info.banned = full.banned_count.map(i64::from);
-                    info.linked_id = full.linked_chat_id.map(|id| id.to_string());
+                    info.linked_id = full.linked_chat_id.map(|id| (-id - 1_000_000_000_000).to_string());
                 }
                 tl::enums::ChatFull::Chat(full) => {
                     info.about = Some(full.about);
@@ -1023,7 +1025,7 @@ pub async fn peer_info(
         PeerKind::Chat => {
             let full = client
                 .invoke(&tl::functions::messages::GetFullChat {
-                    chat_id: i64::from(peer_ref),
+                    chat_id: i64::from(peer_ref.id),
                 })
                 .await
                 .map_err(|err| friendly(err.to_string()))?;
@@ -1054,7 +1056,7 @@ pub async fn peer_info(
         if let Ok(id) = linked.parse::<i64>() {
             let linked_ref = state.peers.lock().await.get(&id).copied();
             if matches!(
-                linked_ref.map(|value| value.id().kind()),
+                linked_ref.map(|value| value.id.kind()),
                 Some(PeerKind::Channel)
             ) {
                 let title = state
@@ -1126,7 +1128,9 @@ pub async fn sticker_packs(
         .invoke(&tl::functions::messages::GetAllStickers { hash: 0 })
         .await
         .map_err(|err| friendly(err.to_string()))?;
-    let tl::enums::messages::AllStickers::Stickers(all) = result;
+    let tl::enums::messages::AllStickers::Stickers(all) = result else {
+        return Ok(Vec::new());
+    };
     let mut packs = Vec::new();
     for set in all.sets {
         let tl::enums::StickerSet::Set(set) = set;
@@ -1256,10 +1260,11 @@ fn peer_can_post(peer: &Peer) -> bool {
                     .raw
                     .admin_rights
                     .as_ref()
-                    .map(|rights| rights.post_messages)
+                    .and_then(admin_rights_flag)
+                    .map(|rights| rights.post_messages.unwrap_or(false))
                     .unwrap_or(false)
         }
-        Peer::Group(_) => true,
+        Peer::Group(_) | Peer::Community(_) => true,
     }
 }
 
@@ -1267,7 +1272,22 @@ fn peer_is_admin(peer: &Peer) -> bool {
     match peer {
         Peer::User(_) => false,
         Peer::Channel(channel) => channel.raw.creator || channel.raw.admin_rights.is_some(),
-        Peer::Group(group) => group.raw.creator,
+        Peer::Group(group) => peer_group_creator(group),
+        Peer::Community(_) => false,
+    }
+}
+
+fn peer_group_creator(group: &grammers_client::peer::Group) -> bool {
+    match &group.raw {
+        tl::enums::Chat::Chat(chat) => chat.creator,
+        tl::enums::Chat::Forbidden(_) => true,
+        _ => false,
+    }
+}
+
+fn admin_rights_flag(rights: &tl::enums::ChatAdminRights) -> Option<&tl::types::ChatAdminRights> {
+    match rights {
+        tl::enums::ChatAdminRights::Rights(raw) => Some(raw),
     }
 }
 
@@ -1278,18 +1298,18 @@ fn peer_id_of(peer: &Peer) -> i64 {
 fn raw_peer_id(peer: &tl::enums::Peer) -> i64 {
     match peer {
         tl::enums::Peer::User(value) => value.user_id,
-        tl::enums::Peer::Chat(value) => value.chat_id,
-        tl::enums::Peer::Channel(value) => value.channel_id,
+        tl::enums::Peer::Chat(value) => -value.chat_id,
+        tl::enums::Peer::Channel(value) => -value.channel_id - 1_000_000_000_000,
     }
 }
 
 fn input_peer_id(peer: tl::enums::InputPeer) -> Option<String> {
     let id = match peer {
         tl::enums::InputPeer::User(value) => value.user_id,
-        tl::enums::InputPeer::Chat(value) => value.chat_id,
-        tl::enums::InputPeer::Channel(value) => value.channel_id,
+        tl::enums::InputPeer::Chat(value) => -value.chat_id,
+        tl::enums::InputPeer::Channel(value) => -value.channel_id - 1_000_000_000_000,
         tl::enums::InputPeer::UserFromMessage(value) => value.user_id,
-        tl::enums::InputPeer::ChannelFromMessage(value) => value.channel_id,
+        tl::enums::InputPeer::ChannelFromMessage(value) => -value.channel_id - 1_000_000_000_000,
         _ => return None,
     };
     Some(id.to_string())
@@ -1429,8 +1449,7 @@ fn message_to_item(message: &Message) -> MessageItem {
         message.sender().map(peer_title).unwrap_or_default()
     };
     let peer_id = message.peer_id().bare_id_unchecked().to_string();
-
-    MessageItem {
+    let mut item = MessageItem {
         id: message.id(),
         peer_id,
         text: text.clone(),
@@ -1440,7 +1459,12 @@ fn message_to_item(message: &Message) -> MessageItem {
         media: media.clone(),
         service: message.action().is_some() && text.is_empty() && media.is_none(),
         buttons: reply_buttons(message),
+    };
+    if let Some(loaded) = message.fetched_in {
+        item.peer_id = loaded.bare_id_unchecked().to_string();
     }
+    let _ = &message.raw;
+    item
 }
 
 fn media_info(media: &Media) -> Option<MediaInfo> {
