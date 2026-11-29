@@ -1,1198 +1,383 @@
 <!DOCTYPE html>
-<html lang="ru" class="scroll-smooth">
+<html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MacGram - Общайся в телеграм, со стилем MacOS</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            color-scheme: light dark;
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MacGram — Telegram для рабочего стола в духе macOS</title>
+<meta name="description" content="Десктопный клиент Telegram на Rust и Tauri с интерфейсом в эстетике macOS.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f5f5f7;--surface:#fff;--ink:#1d1d1f;--mute:#6e6e73;--line:rgba(0,0,0,.08);--accent:#0a84ff;--accent-ink:#fff;--soft:#ebebf0;
+  --serif:"Source Serif 4","Iowan Old Style",Georgia,"Times New Roman",serif;
+  --sans:Inter,-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0e10;--surface:#1a1a1d;--ink:#f5f5f7;--mute:#98989f;--line:rgba(255,255,255,.1);--soft:#26262a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e0e10;--surface:#1a1a1d;--ink:#f5f5f7;--mute:#98989f;--line:rgba(255,255,255,.1);--soft:#26262a;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:8px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+nav{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;text-decoration:none;font-size:17px}
+.logo img{width:30px;height:30px;display:block}
+.logo i{width:28px;height:28px;border-radius:8px;background:linear-gradient(145deg,#4da3ff,#0a84ff);display:grid;place-items:center;color:#fff;font:600 14px var(--sans);font-style:normal}
+nav .links{display:flex;gap:26px;font-size:14px;color:var(--mute)}
+nav .links a{text-decoration:none}nav .links a:hover{color:var(--ink)}
+.btn{position:relative;isolation:isolate;overflow:hidden;display:inline-flex;align-items:center;padding:13px 28px;border-radius:999px;font:500 15px/1.3 var(--sans);text-decoration:none;color:#fff;cursor:pointer;border:1px solid rgba(255,255,255,.5);
+  background:linear-gradient(180deg,rgba(105,185,255,.88),rgba(10,132,255,.8));backdrop-filter:blur(14px) saturate(1.8);-webkit-backdrop-filter:blur(14px) saturate(1.8);
+  box-shadow:inset 0 1.5px 1px rgba(255,255,255,.8),inset 0 -10px 18px rgba(255,255,255,.14),0 12px 28px -10px rgba(10,132,255,.7),0 2px 6px rgba(0,0,0,.12);
+  transition:transform .5s cubic-bezier(.34,1.56,.64,1),box-shadow .4s}
+.btn::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(110px 70px at var(--mx,50%) var(--my,0%),rgba(255,255,255,.6),transparent 70%);opacity:0;transition:opacity .35s}
+.btn::after{content:"";position:absolute;top:-20%;bottom:-20%;left:-60%;width:36%;z-index:-1;background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent);transform:skewX(-20deg)}
+.btn:hover,.btn:focus-visible{transform:translateY(-2px) scale(1.04);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.9),inset 0 -12px 20px rgba(255,255,255,.2),0 18px 36px -10px rgba(10,132,255,.8),0 2px 6px rgba(0,0,0,.12)}
+.btn:hover::before,.btn:focus-visible::before{opacity:1}
+.btn:hover::after,.btn:focus-visible::after{animation:sweep .9s ease}
+.btn:active{transform:scale(.97)}
+@keyframes sweep{to{left:130%}}
+.btn.ghost{color:var(--ink);border-color:rgba(255,255,255,.7);background:color-mix(in srgb,var(--surface) 55%,transparent);box-shadow:inset 0 1.5px 1px rgba(255,255,255,.9),inset 0 -10px 18px rgba(255,255,255,.1),0 10px 24px -12px rgba(0,0,0,.3),0 0 0 1px var(--line)}
+.rw{display:inline-flex}
+.l{display:inline-flex;flex-direction:column;height:1.3em;overflow:hidden}
+.l.sp{width:.32em}
+.l b{display:block;height:1.3em;font-weight:inherit;transition:transform .55s cubic-bezier(.65,0,.35,1);transition-delay:calc(var(--i,0)*24ms)}
+.btn:hover .l b,.btn:focus-visible .l b{transform:translateY(-100%)}
+.cta{position:relative;isolation:isolate}
+.cta::before{content:"";position:absolute;inset:-34px -70px;z-index:-1;background:radial-gradient(closest-side at 28% 50%,rgba(10,132,255,.4),transparent),radial-gradient(closest-side at 74% 50%,rgba(191,90,242,.32),transparent);filter:blur(22px);animation:drift 9s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translateX(26px) scale(1.08)}}
+h1,h2,h3{font-family:var(--serif);font-weight:400;margin:0;letter-spacing:-.015em}
+.hero{padding:72px 0 40px;text-align:center}
+h1{font-size:clamp(40px,7vw,76px);line-height:1.05;max-width:13em;margin:0 auto}
+.hero p{font-size:19px;color:var(--mute);max-width:34em;margin:22px auto 32px}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.ver{margin-top:18px;font-size:13px;color:var(--mute)}
 
-            --md-sys-color-primary: #A61C24;
-            --md-sys-color-on-primary: #FFFFFF;
-            --md-sys-color-primary-container: #FFDAD6;
-            --md-sys-color-on-primary-container: #410004;
-            
-            --md-sys-color-secondary: #775654;
-            --md-sys-color-on-secondary: #FFFFFF;
-            --md-sys-color-secondary-container: #FFDAD7;
-            --md-sys-color-on-secondary-container: #2C1514;
-            
-            --md-sys-color-tertiary: #735A2E;
-            --md-sys-color-on-tertiary: #FFFFFF;
-            --md-sys-color-tertiary-container: #FFDEA7;
-            --md-sys-color-on-tertiary-container: #271900;
+/* mock window */
+.stage{margin:56px auto 0;max-width:940px;padding:28px;border-radius:32px;background:linear-gradient(160deg,#9ccbff 0%,#c9b8ff 55%,#ffc9dd 100%)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .stage{background:linear-gradient(160deg,#16335a,#2a2358 55%,#4a2342)}}
+:root[data-theme="dark"] .stage{background:linear-gradient(160deg,#16335a,#2a2358 55%,#4a2342)}
+.win{--w-bg:#fff;--w-side:rgba(255,255,255,.92);--w-ink:#111;--w-mute:#8a8a8f;--w-line:rgba(0,0,0,.07);--w-soft:rgba(118,118,128,.12);--w-in:#fff;--w-glass:rgba(255,255,255,.72);--w-blue:#2a8ae6;--w-wall:linear-gradient(160deg,#bfdc95,#93c37c 55%,#a8d086);
+  display:grid;grid-template-columns:300px 1fr;height:600px;text-align:left;border-radius:20px;overflow:hidden;background:var(--w-bg);color:var(--w-ink);box-shadow:0 30px 60px -20px rgba(0,0,0,.4),0 0 0 1px rgba(0,0,0,.06);font-size:13px;line-height:1.4}
+.win[data-wt="dark"]{--w-bg:#17181c;--w-side:rgba(30,31,36,.96);--w-ink:#f2f2f5;--w-mute:#8e8e95;--w-line:rgba(255,255,255,.07);--w-soft:rgba(255,255,255,.08);--w-in:#262830;--w-glass:rgba(40,42,50,.75);--w-wall:linear-gradient(160deg,#27402f,#1d3326 55%,#24402d)}
+.side{display:flex;flex-direction:column;min-height:0;background:var(--w-side);border-right:1px solid var(--w-line)}
+.sh{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px}
+.sh strong{font-weight:600;font-size:14px}
+.dots{display:flex;gap:8px;width:52px}.dots b{width:12px;height:12px;border-radius:50%;display:block}
+.ic{width:20px;height:20px;stroke:var(--w-blue);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.srch{margin:8px 14px;padding:7px 12px;border-radius:999px;background:var(--w-soft);color:var(--w-mute);text-align:center}
+.tb{display:flex;align-items:center;gap:10px;padding:2px 16px 0;border-bottom:1px solid var(--w-line)}
+.tb .act{color:var(--w-blue);border-bottom:2px solid var(--w-blue);padding-bottom:7px;font-weight:500}
+.cnt{margin-bottom:6px;background:var(--w-soft);border-radius:999px;padding:1px 9px;color:var(--w-mute);font-size:12px}
+.arch{margin:8px 14px;padding:6px;border-radius:10px;background:var(--w-soft);text-align:center;color:var(--w-mute)}
+.list{flex:1;overflow:hidden;padding:0 8px}
+.chat{display:grid;grid-template-columns:46px 1fr auto;gap:10px;padding:8px;border-radius:14px}
+.chat.sel{background:var(--w-blue);color:#fff}
+.av{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:600;font-size:16px;flex:none}
+.chat b,.ch b{display:flex;gap:4px;align-items:center;font-weight:600;font-size:14px}
+.vf{width:13px;height:13px;border-radius:50%;background:var(--w-blue);display:inline-grid;place-items:center;color:#fff;font:700 8px/1 var(--sans);font-style:normal}
+.vf::after{content:"✓"}
+.sel .vf{background:#fff;color:var(--w-blue)}
+.chat p{margin:0;color:var(--w-mute);font-size:12.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sel p,.sel time{color:rgba(255,255,255,.85)}
+.meta{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.meta time{font-size:12px;color:var(--w-mute)}
+.bd{min-width:22px;padding:1px 7px;border-radius:999px;background:var(--w-mute);color:#fff;font-size:11.5px;text-align:center;font-weight:600}
+.tabbar{display:flex;justify-content:space-around;padding:10px 0 12px;border-top:1px solid var(--w-line)}
+.tabbar .ic{width:24px;height:24px;stroke:var(--w-mute)}.tabbar .ic.on{stroke:var(--w-blue)}
+.pane{position:relative;display:flex;flex-direction:column;min-width:0;overflow:hidden;background:var(--w-wall)}
+.pane::before{content:"";position:absolute;inset:0;opacity:.4;background-image:radial-gradient(circle at 20% 30%,rgba(255,255,255,.55) 2px,transparent 3px),radial-gradient(circle at 70% 60%,rgba(255,255,255,.45) 3px,transparent 4px);background-size:64px 64px,88px 88px}
+.gl{background:var(--w-glass);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);border-radius:999px;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 4px 14px rgba(0,0,0,.08)}
+.hd{position:relative;display:flex;gap:10px;padding:12px 14px 8px;align-items:center}
+.rc{width:38px;height:38px;display:grid;place-items:center;flex:none}
+.ch{flex:1;display:flex;gap:10px;align-items:center;padding:4px 14px 4px 5px;min-width:0}
+.ch .av{width:32px;height:32px;font-size:12px}.ch b{font-size:13.5px}.ch small{display:block;color:var(--w-mute);font-size:11.5px}
+.pin{position:relative;margin:0 14px;padding:7px 16px;border-radius:16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pin b{display:block;font-size:12.5px;color:var(--w-blue);font-weight:600}
+.pin span{display:block;font-size:12px;color:var(--w-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.feed{position:relative;flex:1;overflow:hidden;padding:12px 14px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.line{display:flex;align-items:flex-end;gap:10px;max-width:100%}
+.bub{width:340px;max-width:100%;background:var(--w-in);border-radius:18px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.pic{position:relative;height:150px;background:linear-gradient(135deg,#3b2f2a,#7c5a43 50%,#2a2f36)}
+.pic::before{content:"";position:absolute;left:16%;top:18%;width:36%;height:52%;border-radius:10px;background:linear-gradient(180deg,#1b2a22,#0f1a14);box-shadow:0 0 0 6px #d9d2c3,0 18px 30px rgba(0,0,0,.4)}
+.pic::after{content:"";position:absolute;left:52%;bottom:14%;width:36%;height:16%;border-radius:6px;background:repeating-linear-gradient(90deg,#d9d2c3 0 8px,#bdb5a3 8px 10px)}
+.bt{padding:10px 14px 4px}.bt h4{margin:0 0 6px;font-size:14px}.bt p{margin:0 0 8px;font-size:13px}.bt a{color:var(--w-blue)}
+.rx{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 4px}.rx span{padding:3px 10px;border-radius:999px;background:var(--w-soft);font-size:12.5px}
+.views{text-align:right;color:var(--w-mute);font-size:11.5px;padding:0 14px 6px}
+.cm{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--w-line);color:var(--w-blue);font-weight:500}
+.mini{display:flex}.mini i{width:22px;height:22px;border-radius:50%;margin-right:-6px;border:2px solid var(--w-in);display:block}
+.fwd{width:34px;height:34px;display:grid;place-items:center;flex:none}
+.bub.short{padding:10px 14px;font-size:13px}
+.nt{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;padding:10px 26px;font-weight:500;white-space:nowrap}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:999px;background:rgba(255,255,255,.55);margin-top:18px}
+.seg button{font:500 13px var(--sans);border:0;background:transparent;color:#1d1d1f;padding:7px 16px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+.msg{animation:pop .55s cubic-bezier(.34,1.56,.64,1) both}
+.line:nth-child(1) .msg{animation-delay:.3s}.line:nth-child(2) .msg{animation-delay:.9s}
 
-            --md-sys-color-surface: #FFF8F7;
-            --md-sys-color-on-surface: #231919;
-            --md-sys-color-on-surface-variant: #534342;
-            --md-sys-color-outline: #857371;
-            --md-sys-color-outline-variant: #D8C2C0;
-
-            --md-sys-color-surface-container-lowest: #FFFFFF;
-            --md-sys-color-surface-container-low: #FFF0EF;
-            --md-sys-color-surface-container: #FCEAE8;
-            --md-sys-color-surface-container-high: #F6E4E2;
-            --md-sys-color-surface-container-highest: #F1DEDC;
-
-            --md-motion-emphasized: cubic-bezier(0.2, 0, 0, 1);
-            --md-motion-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-            --md-motion-standard: cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        @media (prefers-color-scheme: dark) {
-            :root {
-                --md-sys-color-primary: #FFB4AB;
-                --md-sys-color-on-primary: #690009;
-                --md-sys-color-primary-container: #8A0915;
-                --md-sys-color-on-primary-container: #FFDAD6;
-
-                --md-sys-color-secondary: #E7BDB9;
-                --md-sys-color-on-secondary: #442928;
-                --md-sys-color-secondary-container: #5D3F3D;
-                --md-sys-color-on-secondary-container: #FFDAD7;
-
-                --md-sys-color-tertiary: #E2C28C;
-                --md-sys-color-on-tertiary: #402D04;
-                --md-sys-color-tertiary-container: #594319;
-                --md-sys-color-on-tertiary-container: #FFDEA7;
-
-                --md-sys-color-surface: #1A1111;
-                --md-sys-color-on-surface: #F1DEDC;
-                --md-sys-color-on-surface-variant: #D8C2C0;
-                --md-sys-color-outline: #A08C8A;
-                --md-sys-color-outline-variant: #534342;
-
-                --md-sys-color-surface-container-lowest: #140C0C;
-                --md-sys-color-surface-container-low: #231919;
-                --md-sys-color-surface-container: #271D1D;
-                --md-sys-color-surface-container-high: #322827;
-                --md-sys-color-surface-container-highest: #3D3231;
-            }
-        }
-
-        body {
-            font-family: 'Plus Jakarta Sans', 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
-            background-color: var(--md-sys-color-surface);
-            color: var(--md-sys-color-on-surface);
-            transition: background-color 0.45s var(--md-motion-emphasized), color 0.45s var(--md-motion-emphasized);
-            overflow-x: hidden;
-        }
-
-        .font-mono-code {
-            font-family: 'JetBrains Mono', monospace;
-        }
-        .m3-surface { background-color: var(--md-sys-color-surface); }
-        .m3-surface-lowest { background-color: var(--md-sys-color-surface-container-lowest); }
-        .m3-surface-low { background-color: var(--md-sys-color-surface-container-low); }
-        .m3-surface-container { background-color: var(--md-sys-color-surface-container); }
-        .m3-surface-high { background-color: var(--md-sys-color-surface-container-high); }
-        .m3-surface-highest { background-color: var(--md-sys-color-surface-container-highest); }
-        
-        .m3-primary { background-color: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
-        .m3-primary-container { background-color: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
-        .m3-secondary-container { background-color: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
-        .m3-tertiary-container { background-color: var(--md-sys-color-tertiary-container); color: var(--md-sys-color-on-tertiary-container); }
-
-        .m3-text-primary { color: var(--md-sys-color-primary); }
-        .m3-text-variant { color: var(--md-sys-color-on-surface-variant); }
-        .m3-border-variant { border-color: var(--md-sys-color-outline-variant); }
-
-        /* Smooth theme transition on containers */
-        .m3-card, .m3-pill, .m3-surface, .m3-surface-low, .m3-surface-container, .m3-surface-high, .m3-surface-highest {
-            transition: background-color 0.4s var(--md-motion-emphasized), 
-                        border-color 0.4s var(--md-motion-emphasized), 
-                        color 0.4s var(--md-motion-emphasized),
-                        transform 0.35s var(--md-motion-spring),
-                        box-shadow 0.35s var(--md-motion-emphasized);
-        }
-
-        /* M3 Card Hover Elevation */
-        .m3-bento-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.12);
-        }
-
-        /* Material Ripple Effect */
-        .ripple-btn {
-            position: relative;
-            overflow: hidden;
-            transform: translate3d(0, 0, 0);
-        }
-        .ripple-wave {
-            position: absolute;
-            border-radius: 50%;
-            transform: scale(0);
-            animation: m3-ripple 0.6s var(--md-motion-emphasized);
-            background-color: currentColor;
-            opacity: 0.18;
-            pointer-events: none;
-        }
-        @keyframes m3-ripple {
-            to {
-                transform: scale(4);
-                opacity: 0;
-            }
-        }
-
-        /* Scroll Reveal Animations */
-        .reveal-item {
-            opacity: 0;
-            transform: translateY(28px) scale(0.98);
-            transition: opacity 0.7s var(--md-motion-emphasized), transform 0.75s var(--md-motion-spring);
-        }
-        .reveal-item.is-visible {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-        }
-
-        /* Spring Message Pop-in inside MacGram Mockup */
-        @keyframes bubbleSpring {
-            0% { opacity: 0; transform: translateY(14px) scale(0.92); }
-            70% { opacity: 1; transform: translateY(-2px) scale(1.01); }
-            100% { opacity: 1; transform: translateY(0) scale(1); }
-        }
-        .msg-bubble-anim {
-            animation: bubbleSpring 0.45s var(--md-motion-spring) forwards;
-        }
-
-        /* Custom Thin Scrollbar for Mockup & Code */
-        .thin-scroll::-webkit-scrollbar {
-            width: 5px;
-            height: 5px;
-        }
-        .thin-scroll::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        .thin-scroll::-webkit-scrollbar-thumb {
-            background: var(--md-sys-color-outline-variant);
-            border-radius: 9999px;
-        }
-
-        /* Respect prefers-reduced-motion */
-        @media (prefers-reduced-motion: reduce) {
-            *, ::before, ::after {
-                animation-duration: 0.01ms !important;
-                animation-iteration-count: 1 !important;
-                transition-duration: 0.01ms !important;
-                scroll-behavior: auto !important;
-            }
-            .reveal-item {
-                opacity: 1;
-                transform: none;
-            }
-        }
-    </style>
+section{padding:96px 0 0}
+h2{font-size:clamp(32px,4.6vw,52px);line-height:1.1;max-width:15em}
+.lead{color:var(--mute);font-size:18px;max-width:36em;margin:16px 0 0}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;margin-top:44px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:30px;grid-column:span 2}
+.card.wide{grid-column:span 3}
+.card.big{grid-column:span 4;border-radius:28px;padding:36px}
+.card h3{font-size:26px;line-height:1.2;margin-bottom:10px}
+.card p{margin:0;color:var(--mute);font-size:15px}
+.code{margin-top:22px;border-radius:14px;background:var(--soft);padding:14px 16px;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute);overflow-x:auto;white-space:pre}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+.pills span{padding:6px 14px;border-radius:999px;background:var(--soft);font-size:13px}
+.sec-c{text-align:center}.sec-c h2,.sec-c .lead{margin-left:auto;margin-right:auto}
+.pill{display:inline-block;padding:5px 14px;border-radius:999px;background:var(--soft);font-size:12.5px;font-weight:500;margin-bottom:18px}
+.dlcard{margin:44px auto 0;max-width:880px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:36px;padding:34px}
+.tabs{position:relative;display:flex;width:max-content;max-width:100%;margin:0 auto 26px;padding:6px;border-radius:999px;background:var(--soft);border:1px solid var(--line)}
+.tabs button{position:relative;z-index:1;font:500 15px var(--sans);color:var(--mute);background:none;border:0;padding:11px 28px;border-radius:999px;cursor:pointer;transition:color .45s}
+.tabs button[aria-selected="true"]{color:#fff}
+.thumb{position:absolute;z-index:0;top:6px;bottom:6px;left:0;border-radius:999px;background:linear-gradient(180deg,#4da3ff,#0a84ff);box-shadow:inset 0 1px 1px rgba(255,255,255,.6),0 6px 16px -6px rgba(10,132,255,.7);transition:transform .6s cubic-bezier(.32,.72,0,1),width .6s cubic-bezier(.32,.72,0,1)}
+.vp{overflow:hidden}
+.track{display:flex;transition:transform .65s cubic-bezier(.32,.72,0,1)}
+.panel{flex:0 0 100%;min-width:0;opacity:0;transition:opacity .5s ease}
+.panel.on{opacity:1}
+.row{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;padding:22px 24px;border-radius:22px;background:var(--bg);border:1px solid var(--line)}
+.row h3{font:600 18px var(--sans);display:flex;align-items:center;gap:10px;flex-wrap:wrap;letter-spacing:0}
+.row h3 em{font:500 12px var(--sans);font-style:normal;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--mute)}
+.row code{display:block;margin-top:6px;font:12.5px ui-monospace,Menlo,Consolas,monospace;color:var(--mute);word-break:break-all}
+.pnote{margin-top:14px;padding:18px 24px;border-radius:22px;border:1px solid var(--line);color:var(--mute);font-size:14.5px}
+.pnote b{color:var(--ink);font-weight:600}
+.vnote{text-align:center;margin:-8px 0 18px;color:var(--mute);font-size:14px}.vnote b{color:var(--ink);font-weight:600}
+.flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:stretch;margin-top:44px}
+.node{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:28px}
+.node.core{background:linear-gradient(180deg,#4da3ff,#0a84ff);color:#fff;border-color:transparent;box-shadow:0 22px 40px -22px rgba(10,132,255,.8)}
+.node.core p{color:rgba(255,255,255,.88)}
+.node h3{font-size:24px;margin-bottom:8px}.node p{margin:0;color:var(--mute);font-size:15px}
+.link{position:relative;display:flex;align-items:center;min-width:96px}
+.link::before{content:"";flex:1;border-top:2px dashed var(--line)}
+.link span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--bg);padding:3px 11px;border-radius:999px;font-size:12.5px;color:var(--mute);border:1px solid var(--line)}
+.grid.sec{margin-top:16px}
+@media (max-width:820px){.flow{grid-template-columns:1fr}.link{height:60px;min-width:0;justify-content:center}.link::before{flex:none;height:100%;border-top:0;border-left:2px dashed var(--line)}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:44px}
+.two .card{grid-column:auto}
+ul.plain{list-style:none;margin:16px 0 0;padding:0;color:var(--mute);font-size:15px}
+ul.plain li{padding:9px 0;border-top:1px solid var(--line)}
+ul.plain li:first-child{border-top:0}
+footer{margin-top:110px;padding:34px 0 48px;border-top:1px solid var(--line);color:var(--mute);font-size:13px}
+footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+@media (max-width:820px){
+  nav .links{display:none}
+  .card,.card.wide,.card.big{grid-column:span 6}
+  .dl,.two{grid-template-columns:1fr}
+  .win{grid-template-columns:1fr;height:560px}.side{display:none}.tabs button{padding:10px 14px;font-size:14px}.dlcard{padding:18px;border-radius:28px}
+  .stage{padding:14px;border-radius:24px}
+  section{padding-top:72px}
+}
+@media (prefers-reduced-motion:reduce){.msg,.cta::before{animation:none}.l b,.thumb,.track{transition:none}.btn:hover .l b{transform:none}}
+</style>
 </head>
-<body class="antialiased selection:opacity-90">
+<body>
+<div class="wrap">
+  <nav>
+    <a class="logo" href="#top"><img src="data:image/png;base64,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" alt="" width="30" height="30">MacGram</a>
+    <div class="links"><a href="#features">Возможности</a><a href="#install">Установка</a><a href="#inside">Устройство</a><a href="https://github.com/JunDevX/MacGram">GitHub</a></div>
+  </nav>
 
-    <!-- ==========================================================================
-         FLOATING MATERIAL YOU 3 TOP APP BAR (RED PALETTE & AUTO OS THEME)
-         ========================================================================== -->
-    <header class="sticky top-0 z-50 px-3 sm:px-6 pt-3">
-        <nav class="max-w-7xl mx-auto rounded-full px-4 sm:px-6 py-2.5 backdrop-blur-xl border m3-border-variant shadow-sm flex items-center justify-between gap-2"
-             style="background-color: color-mix(in srgb, var(--md-sys-color-surface-container-low) 84%, transparent);">
-            
-            <!-- Brand Logo -->
-            <a href="#" class="flex items-center gap-2.5 group focus:outline-none">
-                <div class="w-9 h-9 rounded-full m3-primary flex items-center justify-center shadow-sm transition-transform duration-300 group-hover:scale-105">
-                    <!-- Custom MacGram Plane + Sparkle SVG -->
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M22 2L11 13"/>
-                        <path d="M22 2L15 22L11 13L2 9L22 2Z"/>
-                    </svg>
-                </div>
-                <div class="flex items-center gap-2">
-                    <span class="font-bold text-lg tracking-tight">MacGram</span>
-                    <span class="hidden md:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono-code font-semibold m3-secondary-container">
-                        NIGHTLY 0.0.7
-                    </span>
-                </div>
-            </a>
+  <header class="hero" id="top">
+    <h1>Telegram для рабочего стола в духе macOS</h1>
+    <p>Лёгкий клиент на Rust и Tauri: стеклянные поверхности, пружинные анимации и ничего лишнего.</p>
+    <div class="cta">
+      <a class="btn" href="https://github.com/JunDevX/MacGram/releases">Скачать MacGram</a>
+      <a class="btn ghost" href="https://github.com/JunDevX/MacGram">Исходный код</a>
+    </div>
+    <div class="ver">Windows, macOS и Linux. Сейчас: NIGHTLY-0.0.1</div>
 
-            <!-- Desktop Navigation Links -->
-            <div class="hidden lg:flex items-center gap-1 text-sm font-medium">
-                <a href="#preview" class="px-4 py-2 rounded-full hover:bg-black/5 dark:hover:bg-white/5 transition-colors">Интерфейс</a>
-                <a href="#features" class="px-4 py-2 rounded-full hover:bg-black/5 dark:hover:bg-white/5 transition-colors">Возможности</a>
-                <a href="#architecture" class="px-4 py-2 rounded-full hover:bg-black/5 dark:hover:bg-white/5 transition-colors">Архитектура</a>
-                <a href="#roadmap" class="px-4 py-2 rounded-full hover:bg-black/5 dark:hover:bg-white/5 transition-colors">Roadmap</a>
-                <a href="#download" class="px-4 py-2 rounded-full hover:bg-black/5 dark:hover:bg-white/5 transition-colors">Скачать</a>
-            </div>
-
-            <!-- OS Theme Indicator & GitHub Pill Button -->
-            <div class="flex items-center gap-2">
-                <!-- Automatic OS Theme Status Pill -->
-                <div class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium m3-surface-highest border m3-border-variant m3-text-variant" title="Тема страницы автоматически синхронизируется с темой вашей ОС">
-                    <span class="w-2 h-2 rounded-full m3-primary"></span>
-                    <span id="osThemeLabel">Тема ОС: Светлая</span>
-                </div>
-
-                <!-- GitHub Pill Button -->
-                <a href="https://github.com/JunDevX/MacGram" target="_blank" rel="noopener noreferrer"
-                   class="ripple-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold m3-primary-container hover:opacity-95">
-                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-                        <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
-                    </svg>
-                    <span>GitHub</span>
-                </a>
-            </div>
-        </nav>
-    </header>
-
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-8 sm:pt-14 pb-24 space-y-24 sm:space-y-32">
-
-        <!-- ==========================================================================
-             1. HERO SECTION & INTERACTIVE MACGRAM CLIENT PREVIEW
-             ========================================================================== -->
-        <section id="preview" class="space-y-12">
-            <!-- Hero Copy -->
-            <div class="text-center max-w-4xl mx-auto space-y-6 reveal-item">
-                <!-- M3 Assist / Status Chips -->
-                <div class="flex flex-wrap items-center justify-center gap-2">
-                    <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-mono-code font-semibold m3-primary-container">
-                        <span class="w-2 h-2 rounded-full m3-primary animate-pulse"></span>
-                        build: NIGHTLY 0.0.7
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium m3-surface-high border m3-border-variant">
-                        Rust + Tauri 2 + grammers 0.12
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium m3-tertiary-container">
-                        GPL-3.0 Open Source
-                    </span>
-                </div>
-
-                <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.12]">
-                    Эстетика macOS-клиентов.<br>
-                    <span class="m3-text-primary">Нативная скорость Rust.</span>
-                </h1>
-
-                <p class="text-base sm:text-lg m3-text-variant max-w-2xl mx-auto leading-relaxed">
-                    <strong>MacGram</strong> — сверхлёгкий десктопный клиент Telegram с узкой панелью чатов, стеклянным интерфейсом, компактной типографикой 13px и пружинными анимациями. Вся работа с MTProto, авторизацией и кэшем идёт в нативном <strong>Rust</strong> — Webview отвечает только за отрисовку.
-                </p>
-
-                <!-- Hero Action Pills -->
-                <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
-                    <a href="#download" class="ripple-btn inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full text-sm font-semibold m3-primary shadow-md hover:shadow-lg">
-                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
-                        </svg>
-                        <span>Скачать для ПК</span>
-                    </a>
-                    <a href="https://github.com/JunDevX/MacGram" target="_blank" rel="noopener noreferrer"
-                       class="ripple-btn inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full text-sm font-semibold m3-secondary-container hover:opacity-90">
-                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
-                            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
-                        </svg>
-                        <span>JunDevX/MacGram</span>
-                    </a>
-                </div>
-            </div>
-
-            <!-- ======================================================================
-                 INTERACTIVE LIVE MACGRAM CLIENT WINDOW MOCKUP
-                 ====================================================================== -->
-            <div class="reveal-item max-w-5xl mx-auto">
-                <!-- Interactive Controls Bar above Window -->
-                <div class="flex flex-wrap items-center justify-between gap-3 mb-3 px-2">
-                    <div class="flex items-center gap-2 text-xs font-medium m3-text-variant">
-                        <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
-                        <span>Интерактивное превью клиента MacGram — покликайте чаты, темы и отправьте сообщение</span>
-                    </div>
-                    <!-- Theme Importer Demo Chips -->
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <span class="text-[11px] m3-text-variant mr-1">Тема окна:</span>
-                        <button onclick="setMockupTheme('glass')" id="mockThemeGlass" class="px-3 py-1 rounded-full text-[11px] font-semibold m3-primary-container transition-all">Системная (ОС)</button>
-                        <button onclick="setMockupTheme('attheme')" id="mockThemeAttheme" class="px-3 py-1 rounded-full text-[11px] font-medium m3-surface-high border m3-border-variant hover:opacity-80 transition-all">.attheme (Ruby)</button>
-                        <button onclick="setMockupTheme('tdesktop')" id="mockThemeTdesktop" class="px-3 py-1 rounded-full text-[11px] font-medium m3-surface-high border m3-border-variant hover:opacity-80 transition-all">.tdesktop-theme</button>
-                    </div>
-                </div>
-
-                <!-- MacGram Frameless Tauri Window Container -->
-                <div id="macgramWindow" class="rounded-[26px] border m3-border-variant shadow-2xl overflow-hidden m3-surface-lowest transition-all duration-500">
-                    
-                    <!-- Custom Frameless TitleBar (src/components/TitleBar) -->
-                    <div class="px-4 py-2.5 border-b m3-border-variant flex items-center justify-between m3-surface-container backdrop-blur-md">
-                        <div class="flex items-center gap-2">
-                            <span class="w-3 h-3 rounded-full bg-[#FF5F56] inline-block"></span>
-                            <span class="w-3 h-3 rounded-full bg-[#FFBD2E] inline-block"></span>
-                            <span class="w-3 h-3 rounded-full bg-[#27C93F] inline-block"></span>
-                            <span class="ml-2 text-[12px] font-semibold tracking-tight">MacGram</span>
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono-code m3-secondary-container">build: NIGHTLY 0.0.7</span>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <span class="hidden sm:inline-flex items-center gap-1 text-[11px] m3-text-variant">
-                                <svg class="w-3.5 h-3.5 text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                                MTProto · grammers 0.12
-                            </span>
-                            <button onclick="toggleMockupSettings()" class="px-2.5 py-1 rounded-full text-[11px] font-medium m3-surface-highest hover:opacity-80 flex items-center gap-1">
-                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                                <span>Настройки</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Main Split Layout (Narrow macOS Sidebar + Chat Area) -->
-                    <div class="grid grid-cols-1 md:grid-cols-12 min-h-[460px] relative">
-                        
-                        <!-- Narrow Chat Sidebar (macOS aesthetic) -->
-                        <div class="md:col-span-4 lg:col-span-4 border-b md:border-b-0 md:border-r m3-border-variant m3-surface-low flex flex-col">
-                            
-                            <!-- Auto-Updater Banner from README.md -->
-                            <div id="updaterBanner" class="m-2.5 p-3 rounded-[18px] m3-primary-container border m3-border-variant space-y-2 transition-all">
-                                <div class="flex items-start justify-between gap-2">
-                                    <p class="text-[12px] leading-snug">
-                                        <strong>Обновление клиент!</strong> Проект был обновлён до новой версии <span class="font-mono-code font-semibold">v0.0.7</span>
-                                    </p>
-                                </div>
-                                <div id="updaterActionRow" class="flex items-center justify-between gap-2">
-                                    <button onclick="simulateUpdate()" class="ripple-btn px-3.5 py-1 rounded-full text-[11px] font-semibold m3-primary shadow-sm">
-                                        Обновить
-                                    </button>
-                                    <span class="text-[10px] opacity-75 font-mono-code">GitHub Releases</span>
-                                </div>
-                                <!-- Progress bar (hidden initially) -->
-                                <div id="updaterProgressBox" class="hidden space-y-1">
-                                    <div class="w-full h-1.5 rounded-full bg-black/10 overflow-hidden">
-                                        <div id="updaterProgressBar" class="h-full m3-primary transition-all duration-200" style="width: 0%"></div>
-                                    </div>
-                                    <p id="updaterStatusText" class="text-[10px] font-mono-code">Скачивание ассета...</p>
-                                </div>
-                            </div>
-
-                            <!-- Search Pill -->
-                            <div class="px-2.5 pb-2">
-                                <div class="flex items-center gap-2 px-3 py-1.5 rounded-full m3-surface-high text-[12px] m3-text-variant">
-                                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                                    <input type="text" id="chatSearchInput" onkeyup="filterMockupChats()" placeholder="Поиск диалогов..." class="bg-transparent w-full focus:outline-none text-[12px]">
-                                </div>
-                            </div>
-
-                            <!-- Chat List (13px compact typography) -->
-                            <div id="mockupChatList" class="px-2 pb-2 space-y-1 overflow-y-auto thin-scroll flex-1">
-                                <!-- Chat Item 1 (Active + Pinned + Premium) -->
-                                <button onclick="selectChat(0)" data-chat-idx="0" class="chat-row w-full text-left p-2 rounded-[16px] m3-secondary-container flex items-center gap-2.5 transition-all">
-                                    <div class="w-10 h-10 rounded-full m3-primary flex items-center justify-center font-bold text-xs shrink-0">JD</div>
-                                    <div class="min-w-0 flex-1">
-                                        <div class="flex items-center justify-between gap-1">
-                                            <div class="flex items-center gap-1 truncate">
-                                                <span class="font-semibold text-[13px] truncate">JunDevX · Dev</span>
-                                                <!-- Telegram Premium Star Badge -->
-                                                <svg class="w-3.5 h-3.5 m3-text-primary shrink-0" viewBox="0 0 24 24" fill="currentColor" title="Telegram Premium">
-                                                    <path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/>
-                                                </svg>
-                                            </div>
-                                            <span class="text-[10px] opacity-70 shrink-0">11:24</span>
-                                        </div>
-                                        <div class="flex items-center justify-between gap-1 mt-0.5">
-                                            <p class="text-[12px] opacity-80 truncate">Rust + grammers 0.12 летает 🚀</p>
-                                            <span class="text-[10px] opacity-60">📌</span>
-                                        </div>
-                                    </div>
-                                </button>
-
-                                <!-- Chat Item 2 -->
-                                <button onclick="selectChat(1)" data-chat-idx="1" class="chat-row w-full text-left p-2 rounded-[16px] hover:bg-black/5 dark:hover:bg-white/5 flex items-center gap-2.5 transition-all">
-                                    <div class="w-10 h-10 rounded-full bg-rose-700 text-white flex items-center justify-center font-bold text-xs shrink-0">RS</div>
-                                    <div class="min-w-0 flex-1">
-                                        <div class="flex items-center justify-between gap-1">
-                                            <span class="font-semibold text-[13px] truncate">Rust & Tauri Community</span>
-                                            <span class="text-[10px] m3-text-variant shrink-0">10:58</span>
-                                        </div>
-                                        <div class="flex items-center justify-between gap-1 mt-0.5">
-                                            <p class="text-[12px] m3-text-variant truncate">Потребление RAM всего ~45 МБ</p>
-                                            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold m3-primary">3</span>
-                                        </div>
-                                    </div>
-                                </button>
-
-                                <!-- Chat Item 3 -->
-                                <button onclick="selectChat(2)" data-chat-idx="2" class="chat-row w-full text-left p-2 rounded-[16px] hover:bg-black/5 dark:hover:bg-white/5 flex items-center gap-2.5 transition-all">
-                                    <div class="w-10 h-10 rounded-full bg-amber-700 text-white flex items-center justify-center font-bold text-xs shrink-0">UI</div>
-                                    <div class="min-w-0 flex-1">
-                                        <div class="flex items-center justify-between gap-1">
-                                            <div class="flex items-center gap-1 truncate">
-                                                <span class="font-semibold text-[13px] truncate">Дизайн-система</span>
-                                                <svg class="w-3.5 h-3.5 m3-text-primary shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l7.1-1.01L12 2z"/></svg>
-                                            </div>
-                                            <span class="text-[10px] m3-text-variant shrink-0">Вчера</span>
-                                        </div>
-                                        <p class="text-[12px] m3-text-variant truncate mt-0.5">Импортировал .attheme без проблем</p>
-                                    </div>
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Active Chat Feed -->
-                        <div class="md:col-span-8 lg:col-span-8 flex flex-col justify-between m3-surface-lowest relative">
-                            <!-- Dialog Header -->
-                            <div class="px-4 py-2.5 border-b m3-border-variant flex items-center justify-between m3-surface-container/60">
-                                <div class="flex items-center gap-2.5">
-                                    <div id="activeChatAvatar" class="w-8 h-8 rounded-full m3-primary flex items-center justify-center font-bold text-xs">JD</div>
-                                    <div>
-                                        <div class="flex items-center gap-1.5">
-                                            <span id="activeChatTitle" class="font-semibold text-[13px]">JunDevX · Dev</span>
-                                            <span id="activeChatPremiumBadge" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold m3-tertiary-container">
-                                                ★ Premium
-                                            </span>
-                                        </div>
-                                        <p id="activeChatSub" class="text-[11px] m3-text-variant">в сети · SQLite сессия активна</p>
-                                    </div>
-                                </div>
-                                <span class="text-[11px] font-mono-code m3-text-variant hidden sm:inline">13px · 18px bubbles</span>
-                            </div>
-
-                            <!-- Messages Stream (18px rounded bubbles, 13px font) -->
-                            <div id="mockupMessages" class="p-4 space-y-2.5 overflow-y-auto thin-scroll max-h-[300px] min-h-[270px] flex flex-col">
-                                <!-- Filled dynamically by JS -->
-                            </div>
-
-                            <!-- Message Input Bar (Enter to send, Shift+Enter newline) -->
-                            <div class="p-3 border-t m3-border-variant m3-surface-low flex items-center gap-2">
-                                <input id="mockupMsgInput" type="text"
-                                       onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); sendMockupMessage(); }"
-                                       placeholder="Написать сообщение (Enter — отправить)..."
-                                       class="flex-1 px-4 py-2 rounded-full text-[13px] m3-surface-lowest border m3-border-variant focus:outline-none">
-                                <button onclick="sendMockupMessage()" aria-label="Отправить"
-                                        class="ripple-btn w-9 h-9 rounded-full m3-primary flex items-center justify-center shrink-0 shadow-sm">
-                                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                                        <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
-                                    </svg>
-                                </button>
-                            </div>
-
-                            <!-- Slide-out Settings Drawer inside Mockup -->
-                            <div id="mockupSettingsDrawer" class="hidden absolute inset-y-0 right-0 w-full sm:w-80 m3-surface-container border-l m3-border-variant p-4 shadow-xl z-20 flex flex-col justify-between msg-bubble-anim">
-                                <div class="space-y-4">
-                                    <div class="flex items-center justify-between border-b m3-border-variant pb-2.5">
-                                        <span class="font-bold text-sm">Настройки MacGram</span>
-                                        <button onclick="toggleMockupSettings()" class="w-7 h-7 rounded-full m3-surface-highest flex items-center justify-center text-xs">✕</button>
-                                    </div>
-                                    <div class="space-y-2 text-[12px]">
-                                        <div class="p-3 rounded-[18px] m3-surface-lowest space-y-1">
-                                            <div class="font-semibold flex items-center justify-between">
-                                        <div class="p-3 rounded-[18px] m3-surface-lowest space-y-1.5">
-                                            <div class="font-semibold">Импорт тем Telegram</div>
-                                            <p class="m3-text-variant text-[11px]">Поддержка <code class="font-mono-code">.attheme</code>, <code class="font-mono-code">.tdesktop-theme</code>, <code class="font-mono-code">tg://theme/...</code> и base64:</p>
-                                            <div class="flex flex-wrap gap-1 pt-0.5">
-                                                <button onclick="setMockupTheme('glass')" class="px-2.5 py-1 rounded-full text-[10px] font-semibold m3-primary-container">Системная</button>
-                                                <button onclick="setMockupTheme('attheme')" class="px-2.5 py-1 rounded-full text-[10px] font-medium m3-surface-high">.attheme</button>
-                                                <button onclick="setMockupTheme('tdesktop')" class="px-2.5 py-1 rounded-full text-[10px] font-medium m3-surface-high">.tdesktop</button>
-                                            </div>
-                                        </div>
-                                        <div class="p-3 rounded-[18px] m3-surface-lowest space-y-1">
-                                            <div class="font-semibold">Статус аккаунта</div>
-                                            <p class="m3-text-variant text-[11px]">Telegram Premium активен · Сессия в SQLite</p>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="pt-3 border-t m3-border-variant flex items-center justify-between text-[11px] font-mono-code m3-text-variant">
-                                    <span>build: NIGHTLY 0.0.7</span>
-                                    <a href="https://github.com/JunDevX/MacGram" target="_blank" class="m3-text-primary underline">GitHub ↗</a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==========================================================================
-             2. BENTO GRID FEATURES (MATERIAL YOU 3 TONAL CARDS)
-             ========================================================================== -->
-        <section id="features" class="space-y-10">
-            <div class="max-w-3xl space-y-3 reveal-item">
-                <span class="inline-block px-3.5 py-1 rounded-full text-xs font-semibold m3-secondary-container">Возможности</span>
-                <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Продуман до каждого пикселя и байта</h2>
-                <p class="m3-text-variant text-base">Сочетание выразительного интерфейса в духе macOS и нативного бэкенда на Rust без тяжеловесного Electron.</p>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                <!-- Card 1: Smooth Animations -->
-                <div class="reveal-item m3-bento-card rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-3">
-                    <div class="w-12 h-12 rounded-2xl m3-primary-container flex items-center justify-center">
-                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3v4M3 5h4M6 17v4M4 19h4M13 3l2 4 4 2-4 2-2 4-2-4-4-2 4-2 2-4z"/></svg>
-                    </div>
-                    <h3 class="text-lg font-bold">Плавные пружинные анимации</h3>
-                    <p class="text-sm m3-text-variant leading-relaxed">
-                        Пружинное появление сообщений, плавное выдвижение панели настроек, плашка обновлений и отзывчивые hover-состояния с уважением к системному <code class="font-mono-code text-xs px-1.5 py-0.5 rounded m3-surface-highest">prefers-reduced-motion</code>.
-                    </p>
-                </div>
-
-                <!-- Card 2: macOS Aesthetic -->
-                <div class="reveal-item m3-bento-card rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-3">
-                    <div class="w-12 h-12 rounded-2xl m3-secondary-container flex items-center justify-center">
-                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M9 3v18"/></svg>
-                    </div>
-                    <h3 class="text-lg font-bold">macOS-эстетика и геометрия</h3>
-                    <p class="text-sm m3-text-variant leading-relaxed">
-                        Узкая панель чатов, стеклянные поверхности, компактный базовый шрифт <strong>13px</strong> (SF Pro / Segoe UI), пузыри сообщений со скруглением <strong>18px</strong>, карточки 16–26px и капсульные кнопки.
-                    </p>
-                </div>
-
-                <!-- Card 3: Auth & 2FA -->
-                <div class="reveal-item m3-bento-card rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-3">
-                    <div class="w-12 h-12 rounded-2xl m3-tertiary-container flex items-center justify-center">
-                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                    </div>
-                    <h3 class="text-lg font-bold">Авторизация, 2FA и API ID</h3>
-                    <p class="text-sm m3-text-variant leading-relaxed">
-                        Вход по номеру телефона, коду подтверждения и облачному паролю (2FA). Встроенные <code class="font-mono-code text-xs">api_id</code>/<code class="font-mono-code text-xs">api_hash</code> работают сразу; свои ключи сохраняются в <code class="font-mono-code text-xs">settings.json</code>, а сессия — в SQLite.
-                    </p>
-                </div>
-
-                <!-- Card 4: Chats & Messages -->
-                <div class="reveal-item m3-bento-card rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-3">
-                    <div class="w-12 h-12 rounded-2xl m3-primary-container flex items-center justify-center">
-                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                    </div>
-                    <h3 class="text-lg font-bold">Удобные чаты и ввод</h3>
-                    <p class="text-sm m3-text-variant leading-relaxed">
-                        Диалоги с аватарами, закреплениями, счётчиками непрочитанных и поиском. Автоотметка прочтения, отправка по <kbd class="px-1.5 py-0.5 text-xs rounded m3-surface-highest">Enter</kbd>, перенос строки по <kbd class="px-1.5 py-0.5 text-xs rounded m3-surface-highest">Shift+Enter</kbd> и автоувеличение поля ввода.
-                    </p>
-                </div>
-
-                <!-- Card 5: Media & Cache -->
-                <div class="reveal-item m3-bento-card rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-3">
-                    <div class="w-12 h-12 rounded-2xl m3-secondary-container flex items-center justify-center">
-                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-                    </div>
-                    <h3 class="text-lg font-bold">Медиа и локальный кэш</h3>
-                    <p class="text-sm m3-text-variant leading-relaxed">
-                        Фотографии и WebP-стикеры отображаются прямо в ленте диалога. Документы и видеофайлы кэшируются в папке данных приложения и безопасно открываются системным плеером.
-                    </p>
-                </div>
-
-                <!-- Card 6: Telegram Premium -->
-                <div class="reveal-item m3-bento-card rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-3">
-                    <div class="w-12 h-12 rounded-2xl m3-tertiary-container flex items-center justify-center">
-                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                    </div>
-                    <h3 class="text-lg font-bold">Поддержка Telegram Premium</h3>
-                    <p class="text-sm m3-text-variant leading-relaxed">
-                        Распознавание и отображение статуса Telegram Premium в списке чатов, в шапке активного диалога и в настройках профиля с фирменным аккуратным бейджем.
-                    </p>
-                </div>
-
-                <!-- Card 7: Proxies -->
-                <div class="reveal-item m3-bento-card rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-3">
-                    <div class="w-12 h-12 rounded-2xl m3-primary-container flex items-center justify-center">
-                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-                    </div>
-                    <h3 class="text-lg font-bold">Прокси SOCKS5 и MTProxy</h3>
-                    <p class="text-sm m3-text-variant leading-relaxed">
-                        Гибкое подключение через SOCKS5-сервер или локальный MTProxy-мост (указание host, port и секретного ключа) доступно прямо на экране авторизации до входа в аккаунт.
-                    </p>
-                </div>
-
-                <!-- Card 8: Themes -->
-                <div class="reveal-item m3-bento-card rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-3">
-                    <div class="w-12 h-12 rounded-2xl m3-secondary-container flex items-center justify-center">
-                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
-                    </div>
-                    <h3 class="text-lg font-bold">Темы и импорт палитр</h3>
-                    <p class="text-sm m3-text-variant leading-relaxed">
-                        Светлая, тёмная и системная темы оформления, а также полноценный импорт кастомных тем Telegram: <code class="font-mono-code text-xs">.attheme</code>, <code class="font-mono-code text-xs">.tdesktop-theme</code>, ссылки <code class="font-mono-code text-xs">tg://theme/...</code> и строки <code class="font-mono-code text-xs">base64</code>.
-                    </p>
-                </div>
-
-                <!-- Card 9: Auto Updater -->
-                <div class="reveal-item m3-bento-card rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-3">
-                    <div class="w-12 h-12 rounded-2xl m3-tertiary-container flex items-center justify-center">
-                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-                    </div>
-                    <h3 class="text-lg font-bold">Умный механизм обновлений</h3>
-                    <p class="text-sm m3-text-variant leading-relaxed">
-                        Клиент сверяет <code class="font-mono-code text-xs">CARGO_PKG_VERSION</code> с GitHub Releases API, показывает плашку над чатами, сам подбирает ассет (<code class="font-mono-code text-xs">.exe</code>, <code class="font-mono-code text-xs">.dmg</code>, <code class="font-mono-code text-xs">.AppImage</code>) и запускает установщик.
-                    </p>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==========================================================================
-             3. ARCHITECTURE & SECURITY (INTERACTIVE FILE TREE + RUST STACK)
-             ========================================================================== -->
-        <section id="architecture" class="space-y-10">
-            <div class="max-w-3xl space-y-3 reveal-item">
-                <span class="inline-block px-3.5 py-1 rounded-full text-xs font-semibold m3-primary-container">Архитектура и Безопасность</span>
-                <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Чистый Rust под капотом</h2>
-                <p class="m3-text-variant text-base">
-                    Стек: <strong>Rust</strong>, <strong>Tauri 2</strong>, <strong>grammers 0.12</strong> (чистый Rust MTProto), <strong>tokio</strong>, <strong>reqwest</strong>, <strong>React 18</strong>, <strong>Vite 6</strong>, <strong>TypeScript 5</strong>.
-                </p>
-            </div>
-
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                <!-- Interactive Project Tree Card -->
-                <div class="lg:col-span-7 reveal-item rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-4">
-                    <div class="flex items-center justify-between">
-                        <span class="text-sm font-bold">Интерактивная структура репозитория</span>
-                        <span class="text-xs m3-text-variant">Нажмите на файл для описания</span>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <!-- Tree List -->
-                        <div class="rounded-[20px] p-3.5 m3-surface-lowest border m3-border-variant font-mono-code text-xs space-y-1">
-                            <div class="font-bold m3-text-primary py-1">📁 src/ <span class="text-[10px] font-normal opacity-75">(React + TS)</span></div>
-                            <button onclick="inspectFile('components')" class="tree-btn w-full text-left px-2.5 py-1.5 rounded-xl m3-secondary-container font-medium transition-all">├── components/</button>
-                            <button onclick="inspectFile('api')" class="tree-btn w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-all">├── api.ts</button>
-                            <button onclick="inspectFile('theme')" class="tree-btn w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-all">├── theme.ts</button>
-                            <button onclick="inspectFile('styles')" class="tree-btn w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-all">└── styles.css</button>
-
-                            <div class="font-bold m3-text-primary pt-2 pb-1">🦀 src-tauri/ <span class="text-[10px] font-normal opacity-75">(Rust Core)</span></div>
-                            <button onclick="inspectFile('main')" class="tree-btn w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-all">├── src/main.rs</button>
-                            <button onclick="inspectFile('telegram')" class="tree-btn w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-all">├── src/telegram.rs</button>
-                            <button onclick="inspectFile('updater')" class="tree-btn w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-all">├── src/updater.rs</button>
-                            <button onclick="inspectFile('settings')" class="tree-btn w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-all">├── src/settings.rs</button>
-                            <button onclick="inspectFile('models')" class="tree-btn w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-all">├── src/models.rs</button>
-                            <button onclick="inspectFile('conf')" class="tree-btn w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-black/5 dark:hover:bg-white/5 transition-all">└── tauri.conf.json</button>
-                        </div>
-
-                        <!-- Inspector Panel -->
-                        <div class="rounded-[20px] p-5 m3-surface-high border m3-border-variant flex flex-col justify-between space-y-4">
-                            <div class="space-y-2.5">
-                                <span id="inspectorBadge" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-mono-code font-semibold m3-primary-container">Frontend UI</span>
-                                <h4 id="inspectorTitle" class="font-mono-code font-bold text-base">src/components/</h4>
-                                <p id="inspectorDesc" class="text-sm m3-text-variant leading-relaxed">
-                                    Модульные UI-компоненты интерфейса на React 18 + TypeScript 5: кастомный заголовок окна без рамок (TitleBar), узкая боковая панель диалогов (Sidebar), лента сообщений и выдвижная панель настроек.
-                                </p>
-                            </div>
-                            <div class="pt-3 border-t m3-border-variant text-xs font-mono-code m3-text-variant">
-                                Связь с Rust: строго типизированные Tauri <span class="m3-text-primary">invoke</span>-команды
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Security Guarantees Card -->
-                <div class="lg:col-span-5 reveal-item rounded-[28px] p-6 m3-surface-container border m3-border-variant space-y-4">
-                    <div class="flex items-center gap-3">
-                        <div class="w-11 h-11 rounded-2xl m3-tertiary-container flex items-center justify-center shrink-0">
-                            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
-                        </div>
-                        <div>
-                            <h3 class="text-lg font-bold">Изоляция и безопасность</h3>
-                            <p class="text-xs m3-text-variant">Zero Node.js в рантайме</p>
-                        </div>
-                    </div>
-
-                    <ul class="space-y-3 text-sm">
-                        <li class="flex items-start gap-2.5 p-3 rounded-[18px] m3-surface-lowest">
-                            <span class="m3-text-primary font-bold mt-0.5">✓</span>
-                            <span>Фронтенд общается с Rust только через типизированные <code class="font-mono-code text-xs">invoke</code>-команды; Node.js и произвольный доступ к ФС из webview полностью отсутствуют.</span>
-                        </li>
-                        <li class="flex items-start gap-2.5 p-3 rounded-[18px] m3-surface-lowest">
-                            <span class="m3-text-primary font-bold mt-0.5">✓</span>
-                            <span>Авторизационная сессия надёжно хранится в локальной базе <strong>SQLite</strong> в папке данных приложения.</span>
-                        </li>
-                        <li class="flex items-start gap-2.5 p-3 rounded-[18px] m3-surface-lowest">
-                            <span class="m3-text-primary font-bold mt-0.5">✓</span>
-                            <span>Внешние ссылки разрешены строго по схемам <code class="font-mono-code text-xs">https://</code> и <code class="font-mono-code text-xs">tg://</code>.</span>
-                        </li>
-                        <li class="flex items-start gap-2.5 p-3 rounded-[18px] m3-surface-lowest">
-                            <span class="m3-text-primary font-bold mt-0.5">✓</span>
-                            <span>Медиа отдаётся через asset-протокол Tauri с ограниченной областью <code class="font-mono-code text-xs">$APPDATA/**</code>; имена файлов санитизируются, а вложения открываются системным приложением без исполнения внутри клиента.</span>
-                        </li>
-                    </ul>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==========================================================================
-             4. ROADMAP & NIGHTLY 0.0.3 STATUS
-             ========================================================================== -->
-        <section id="roadmap" class="space-y-10">
-            <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 reveal-item">
-                <div class="space-y-3 max-w-2xl">
-                    <span class="inline-block px-3.5 py-1 rounded-full text-xs font-semibold m3-tertiary-container">Прозрачная разработка</span>
-                    <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Roadmap и статус NIGHTLY 0.0.3</h2>
-                    <p class="m3-text-variant text-base">Актуальный прогресс развития клиента согласно репозиторию JunDevX/MacGram.</p>
-                </div>
-                <!-- M3 Progress Pill -->
-                <div class="p-4 rounded-[22px] m3-surface-container border m3-border-variant min-w-[240px] space-y-2">
-                    <div class="flex items-center justify-between text-xs font-semibold">
-                        <span>Прогресс Roadmap</span>
-                        <span class="font-mono-code m3-text-primary">3 / 7 готово</span>
-                    </div>
-                    <div class="w-full h-2.5 rounded-full m3-surface-highest overflow-hidden">
-                        <div class="h-full rounded-full m3-primary" style="width: 43%"></div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <!-- Completed Roadmap Items -->
-                <div class="reveal-item rounded-[28px] p-6 sm:p-7 m3-surface-container border m3-border-variant space-y-4">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-lg font-bold flex items-center gap-2">
-                            <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
-                            Уже реализовано в Roadmap
-                        </h3>
-                        <span class="px-3 py-1 rounded-full text-xs font-semibold m3-primary-container">Done</span>
-                    </div>
-                    <div class="space-y-2.5">
-                        <div class="flex items-center gap-3 p-3.5 rounded-[18px] m3-surface-lowest border m3-border-variant">
-                            <span class="w-6 h-6 rounded-full m3-primary flex items-center justify-center text-xs font-bold shrink-0">✓</span>
-                            <span class="text-sm font-medium">Бесконечная прокрутка истории и поиск</span>
-                        </div>
-                        <div class="flex items-center gap-3 p-3.5 rounded-[18px] m3-surface-lowest border m3-border-variant">
-                            <span class="w-6 h-6 rounded-full m3-primary flex items-center justify-center text-xs font-bold shrink-0">✓</span>
-                            <span class="text-sm font-medium">Ответы, пересылка и реакции на сообщения</span>
-                        </div>
-                        <div class="flex items-center gap-3 p-3.5 rounded-[18px] m3-surface-lowest border m3-border-variant">
-                            <span class="w-6 h-6 rounded-full m3-primary flex items-center justify-center text-xs font-bold shrink-0">✓</span>
-                            <span class="text-sm font-medium">Подпись сборок</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Planned / Active Development Items -->
-                <div class="reveal-item rounded-[28px] p-6 sm:p-7 m3-surface-container border m3-border-variant space-y-4">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-lg font-bold flex items-center gap-2">
-                            <span class="w-3 h-3 rounded-full bg-amber-500"></span>
-                            В активной разработке
-                        </h3>
-                        <span class="px-3 py-1 rounded-full text-xs font-semibold m3-secondary-container">Next Up</span>
-                    </div>
-                    <div class="space-y-2.5">
-                        <div class="flex items-center gap-3 p-3.5 rounded-[18px] m3-surface-lowest border m3-border-variant">
-                            <span class="w-6 h-6 rounded-full m3-surface-high border m3-border-variant flex items-center justify-center text-xs shrink-0">○</span>
-                            <span class="text-sm">Отправка файлов и drag &amp; drop в окно чата</span>
-                        </div>
-                        <div class="flex items-center gap-3 p-3.5 rounded-[18px] m3-surface-lowest border m3-border-variant">
-                            <span class="w-6 h-6 rounded-full m3-surface-high border m3-border-variant flex items-center justify-center text-xs shrink-0">○</span>
-                            <span class="text-sm">Встроенный плеер для видео и голосовых сообщений</span>
-                        </div>
-                        <div class="flex items-center gap-3 p-3.5 rounded-[18px] m3-surface-lowest border m3-border-variant">
-                            <span class="w-6 h-6 rounded-full m3-surface-high border m3-border-variant flex items-center justify-center text-xs shrink-0">○</span>
-                            <span class="text-sm">Lottie-рендер анимированных TGS-стикеров и премиум-эмодзи</span>
-                        </div>
-                        <div class="flex items-center gap-3 p-3.5 rounded-[18px] m3-surface-lowest border m3-border-variant">
-                            <span class="w-6 h-6 rounded-full m3-surface-high border m3-border-variant flex items-center justify-center text-xs shrink-0">○</span>
-                            <span class="text-sm">Системные уведомления и иконка в трее</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ==========================================================================
-             5. DOWNLOAD & INSTALLATION (WINDOWS / MACOS / LINUX + BUILD FROM SOURCE)
-             ========================================================================== -->
-        <section id="download" class="space-y-10">
-            <div class="text-center max-w-3xl mx-auto space-y-3 reveal-item">
-                <span class="inline-block px-3.5 py-1 rounded-full text-xs font-semibold m3-primary-container">Загрузка и сборка</span>
-                <h2 class="text-3xl sm:text-4xl font-extrabold tracking-tight">Установите MacGram на ваш ПК</h2>
-                <p class="m3-text-variant text-base">Готовые сборки публикуются в GitHub Releases для всех трёх десктопных ОС.</p>
-            </div>
-
-            <div class="reveal-item max-w-4xl mx-auto rounded-[28px] p-5 sm:p-8 m3-surface-container border m3-border-variant space-y-6">
-                
-                <!-- M3 Segmented Button Group for OS Selection -->
-                <div class="flex justify-center">
-                    <div class="inline-flex p-1.5 rounded-full m3-surface-highest border m3-border-variant gap-1" role="tablist">
-                        <button onclick="switchOsTab('windows')" id="tab-windows" class="os-tab ripple-btn px-5 sm:px-7 py-2.5 rounded-full text-xs sm:text-sm font-semibold m3-primary shadow-sm transition-all">
-                            Windows
-                        </button>
-                        <button onclick="switchOsTab('macos')" id="tab-macos" class="os-tab ripple-btn px-5 sm:px-7 py-2.5 rounded-full text-xs sm:text-sm font-medium hover:bg-black/5 dark:hover:bg-white/5 transition-all">
-                            macOS 13+
-                        </button>
-                        <button onclick="switchOsTab('linux')" id="tab-linux" class="os-tab ripple-btn px-5 sm:px-7 py-2.5 rounded-full text-xs sm:text-sm font-medium hover:bg-black/5 dark:hover:bg-white/5 transition-all">
-                            Linux
-                        </button>
-                    </div>
-                </div>
-
-                <!-- OS Panel: Windows -->
-                <div id="panel-windows" class="os-panel space-y-5">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-[22px] m3-surface-lowest border m3-border-variant">
-                        <div class="space-y-1">
-                            <div class="flex items-center gap-2">
-                                <h3 class="font-bold text-lg">Установщик NSIS для Windows (x64)</h3>
-                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono-code m3-secondary-container">WebView2</span>
-                            </div>
-                            <p class="font-mono-code text-xs m3-text-variant">MacGram_&lt;version&gt;_x64-setup.exe</p>
-                        </div>
-                        <a href="https://github.com/JunDevX/MacGram/releases" target="_blank" rel="noopener noreferrer"
-                           class="ripple-btn inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-sm font-semibold m3-primary shrink-0">
-                            <span>Скачать .exe</span>
-                            <span>↗</span>
-                        </a>
-                    </div>
-                    <div class="p-4 rounded-[20px] m3-tertiary-container/60 border m3-border-variant text-xs sm:text-sm leading-relaxed">
-                        <strong>Примечание для неподписанных NIGHTLY-сборок:</strong> При появлении окна Windows SmartScreen нажмите <em>«Подробнее» → «Выполнить в любом случае»</em>.
-                    </div>
-                </div>
-
-                <!-- OS Panel: macOS -->
-                <div id="panel-macos" class="os-panel hidden space-y-5">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-[22px] m3-surface-lowest border m3-border-variant">
-                        <div class="space-y-1">
-                            <div class="flex items-center gap-2">
-                                <h3 class="font-bold text-lg">Образ диска DMG для macOS (13.0+)</h3>
-                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono-code m3-secondary-container">Apple Silicon &amp; Intel</span>
-                            </div>
-                            <p class="font-mono-code text-xs m3-text-variant">MacGram_&lt;version&gt;_&lt;arch&gt;.dmg</p>
-                        </div>
-                        <a href="https://github.com/JunDevX/MacGram/releases" target="_blank" rel="noopener noreferrer"
-                           class="ripple-btn inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-sm font-semibold m3-primary shrink-0">
-                            <span>Скачать .dmg</span>
-                            <span>↗</span>
-                        </a>
-                    </div>
-                    <div class="p-4 rounded-[20px] m3-surface-lowest border m3-border-variant space-y-2.5 text-xs sm:text-sm">
-                        <p>Перетащите приложение в <strong>«Программы»</strong> и разрешите запуск в <em>«Системных настройках → Конфиденциальность и безопасность»</em>, либо выполните в Терминале:</p>
-                        <div class="flex items-center justify-between gap-2 p-3 rounded-xl m3-surface-high font-mono-code text-xs">
-                            <code id="macQuarantineCmd" class="overflow-x-auto">xattr -dr com.apple.quarantine /Applications/MacGram.app</code>
-                            <button onclick="copyCommand('macQuarantineCmd', this)" class="px-3 py-1.5 rounded-full m3-primary-container font-sans font-semibold text-xs shrink-0 hover:opacity-90">
-                                Копировать
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- OS Panel: Linux -->
-                <div id="panel-linux" class="os-panel hidden space-y-5">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-[22px] m3-surface-lowest border m3-border-variant">
-                        <div class="space-y-1">
-                            <div class="flex items-center gap-2">
-                                <h3 class="font-bold text-lg">Портативный пакет AppImage (amd64)</h3>
-                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono-code m3-secondary-container">Ubuntu 22.04+</span>
-                            </div>
-                            <p class="font-mono-code text-xs m3-text-variant">MacGram_&lt;version&gt;_amd64.AppImage</p>
-                        </div>
-                        <a href="https://github.com/JunDevX/MacGram/releases" target="_blank" rel="noopener noreferrer"
-                           class="ripple-btn inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full text-sm font-semibold m3-primary shrink-0">
-                            <span>Скачать .AppImage</span>
-                            <span>↗</span>
-                        </a>
-                    </div>
-                    <div class="p-4 rounded-[20px] m3-surface-lowest border m3-border-variant space-y-2 text-xs sm:text-sm">
-                        <p class="font-semibold">Системные зависимости для запуска и сборки на Linux:</p>
-                        <div class="flex flex-wrap gap-1.5 font-mono-code text-xs pt-1">
-                            <span class="px-2.5 py-1 rounded-lg m3-surface-high">libwebkit2gtk-4.1-dev</span>
-                            <span class="px-2.5 py-1 rounded-lg m3-surface-high">libappindicator3-dev</span>
-                            <span class="px-2.5 py-1 rounded-lg m3-surface-high">librsvg2-dev</span>
-                            <span class="px-2.5 py-1 rounded-lg m3-surface-high">patchelf</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Developer Build Accordion -->
-                <div class="pt-2 border-t m3-border-variant">
-                    <button onclick="toggleDevAccordion()" class="w-full flex items-center justify-between py-2 text-left font-semibold text-sm hover:opacity-80">
-                        <span class="flex items-center gap-2">
-                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono-code m3-secondary-container">DEV</span>
-                            <span>Сборка из исходников (Node.js 20+, Rust 1.85+) и GitHub Actions</span>
-                        </span>
-                        <span id="devAccordionIcon" class="text-lg transition-transform duration-300">+</span>
-                    </button>
-                    <div id="devAccordionBody" class="hidden pt-3 space-y-3">
-                        <div class="p-4 rounded-[20px] m3-surface-lowest border m3-border-variant font-mono-code text-xs space-y-1.5 relative">
-                            <button onclick="copyCommand('devBuildCommands', this)" class="absolute top-3 right-3 px-3 py-1 rounded-full m3-primary-container font-sans font-semibold text-[11px]">
-                                Копировать
-                            </button>
-                            <pre id="devBuildCommands" class="overflow-x-auto leading-relaxed">npm install
-npm run tauri:dev       # запуск приложения в режиме разработки
-npm run typecheck       # проверка типов TypeScript 5
-npm run build           # сборка фронтенда Vite 6
-npm run tauri:build     # локальная сборка нативного пакета</pre>
-                        </div>
-                        <p class="text-xs m3-text-variant leading-relaxed">
-                            Также поддерживается облачная сборка без локального ПК через <code class="font-mono-code">.github/workflows/build.yml</code> на раннерах <code class="font-mono-code">windows-latest</code>, <code class="font-mono-code">macos-latest</code> и <code class="font-mono-code">ubuntu-22.04</code> с автоматической публикацией артефактов при пуше тега <code class="font-mono-code">v*</code>.
-                        </p>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-    </main>
-
-    <!-- ==========================================================================
-         6. FOOTER (GPL-3.0 & LEGAL DISCLAIMER)
-         ========================================================================== -->
-    <footer class="border-t m3-border-variant m3-surface-low py-10 px-4 sm:px-6">
-        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 text-xs sm:text-sm m3-text-variant">
-            <div class="flex items-center gap-3">
-                <div class="w-8 h-8 rounded-full m3-primary flex items-center justify-center font-bold text-xs">M</div>
-                <div>
-                    <p class="font-semibold text-[var(--md-sys-color-on-surface)]">MacGram by JunDevX · Лицензия GPL-3.0</p>
-                    <p class="text-xs mt-0.5">Проект не связан с Telegram Messenger LLP. «Telegram» — товарный знак своего правообладателя.</p>
-                </div>
-            </div>
-            <div class="flex items-center gap-4">
-                <a href="https://github.com/JunDevX/MacGram" target="_blank" rel="noopener noreferrer" class="font-medium hover:underline m3-text-primary">Репозиторий GitHub</a>
-                <a href="https://github.com/JunDevX/MacGram/releases" target="_blank" rel="noopener noreferrer" class="font-medium hover:underline m3-text-primary">Releases</a>
-                <a href="https://github.com/JunDevX/MacGram/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" class="font-medium hover:underline m3-text-primary">LICENSE (GPL-3.0)</a>
-            </div>
+    <div class="stage">
+      <div class="win" id="win" data-wt="light" role="img" aria-label="Окно MacGram в стиле Telegram для macOS">
+        <div class="side">
+          <div class="sh"><div class="dots"><b style="background:#ff5f57"></b><b style="background:#febc2e"></b><b style="background:#28c840"></b></div><strong>Чаты</strong><span style="width:52px;display:flex;justify-content:flex-end"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6"/><path d="M18.5 3.5l2 2L12 14l-3 1 1-3z"/></svg></span></div>
+          <div class="srch">Поиск (⌘K)</div>
+          <div class="tb"><span class="act">Все чаты</span><span class="cnt">8</span></div>
+          <div class="arch">Архив</div>
+          <div class="list">
+            <div class="chat"><div class="av" style="background:#2aabee">★</div><div><b>Избранное</b><p>Заметки и ссылки</p></div><div class="meta"><time>17:28</time></div></div>
+            <div class="chat sel"><div class="av" style="background:#111">T</div><div><b>Технологии дня<i class="vf"></i></b><p>Компании на блогах выпустили новую подборку ретро-гаджетов</p></div><div class="meta"><time>19:05</time></div></div>
+            <div class="chat"><div class="av" style="background:#e8590c">R</div><div><b>Rust Weekly<i class="vf"></i></b><p>Свежий выпуск: tokio, Tauri и новые крейты</p></div><div class="meta"><time>Пт</time><span class="bd">388</span></div></div>
+            <div class="chat"><div class="av" style="background:#7048e8">Д</div><div><b>Дизайн-заметки<i class="vf"></i></b><p>Liquid Glass в интерфейсах: что изменилось</p></div><div class="meta"><time>Чт</time><span class="bd">137</span></div></div>
+            <div class="chat"><div class="av" style="background:#2f9e44">П</div><div><b>Премиум-бот<i class="vf"></i></b><p>Оплатите счёт выше, чтобы получить доступ к функциям</p></div><div class="meta"><time>12.04</time><span class="bd">33</span></div></div>
+          </div>
+          <div class="tabbar"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="9" r="4"/><path d="M4 20c1-4 4-6 8-6s7 2 8 6"/></svg><svg class="ic" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg><svg class="ic on" viewBox="0 0 24 24"><path d="M4 12a8 7 0 1 1 3.5 5.7L3 19l1.3-3.6A7 7 0 0 1 4 12z"/></svg><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg></div>
         </div>
-    </footer>
+        <div class="pane">
+          <div class="hd">
+            <div class="gl rc"><svg class="ic" viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></div>
+            <div class="gl ch"><div class="av" style="background:#111">T</div><div><b>Технологии дня<i class="vf"></i></b><small>385 630 подписчиков</small></div></div>
+            <div class="gl rc"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg></div><div class="gl rc"><svg class="ic" viewBox="0 0 24 24"><circle cx="6" cy="12" r=".6"/><circle cx="12" cy="12" r=".6"/><circle cx="18" cy="12" r=".6"/></svg></div>
+          </div>
+          <div class="gl pin"><div><b>Закреплённое сообщение</b><span>Встречайте нового бота: быстро узнавайте нужное</span></div><svg class="ic" viewBox="0 0 24 24"><path d="M5 7h14M5 12h10M5 17h6"/></svg></div>
+          <div class="feed">
+            <div class="line"><div class="bub msg">
+              <div class="pic"></div>
+              <div class="bt"><h4>Старый стиль, новые технологии</h4><p>Собрали восемь классных и современных ретро-гаджетов, которые появились в продаже за последние несколько месяцев.</p><p><a>kod.example/retro-gadgets</a></p></div>
+              <div class="rx"><span>⭐ 3</span><span>🔥 40</span><span>😁 32</span><span>😭 5</span></div>
+              <div class="views">14,5K  16:50</div>
+              <div class="cm"><span class="mini"><i style="background:#2f9e44"></i><i style="background:#e8590c"></i><i style="background:#7048e8"></i></span>33 комментария</div>
+            </div><div class="gl fwd"><svg class="ic" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-6z"/></svg></div></div>
+            <div class="line"><div class="bub short msg">Компании на блогах выпустили новую подборку, там много интересного.</div></div>
+          </div>
+          <div class="gl nt">Включить уведомления</div>
+        </div>
+      </div>
+    </div>
+    <div class="seg" role="group" aria-label="Тема окна">
+      <button type="button" aria-pressed="true" data-t="light">Светлая</button>
+      <button type="button" aria-pressed="false" data-t="dark">Тёмная</button>
+    </div>
+  </header>
 
-    <!-- ==========================================================================
-         JAVASCRIPT: OS THEME SYNC, RIPPLES, MOCKUP & INSPECTOR
-         ========================================================================== -->
-    <script>
-        // 1. Automatic OS Theme Synchronization (Light / Dark)
-        const osDarkMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  <section id="features">
+    <h2>Всё, что нужно, чтобы просто писать</h2>
+    <p class="lead">MacGram повторяет ощущение macOS-клиентов: узкая панель чатов, компактный шрифт и много скруглений.</p>
+    <div class="grid">
+      <div class="card big">
+        <h3>Ядро на Rust</h3>
+        <p>Авторизация, диалоги, история, медиа и прокси работают в Rust через MTProto. Webview отвечает только за отрисовку, а доступа к файловой системе у интерфейса нет.</p>
+        <div class="code">invoke("send_message", { chat, text })
+// интерфейс → типизированная команда → Rust → Telegram</div>
+      </div>
+      <div class="card">
+        <h3>Плавные анимации</h3>
+        <p>Сообщения появляются с пружинкой, настройки выезжают сбоку. Если в системе отключено движение, анимации тоже отключаются.</p>
+      </div>
+      <div class="card">
+        <h3>Вход как обычно</h3>
+        <p>Номер телефона, код и облачный пароль. Сессия хранится в SQLite и сохраняется между запусками.</p>
+      </div>
+      <div class="card wide">
+        <h3>Свои темы</h3>
+        <p>Светлая, тёмная или как в системе. Темы Telegram импортируются из файлов .attheme и .tdesktop-theme, из ссылок tg://theme и из base64.</p>
+        <div class="pills"><span>Светлая</span><span>Тёмная</span><span>Системная</span><span>.attheme</span></div>
+      </div>
+      <div class="card wide">
+        <h3>Прокси SOCKS5</h3>
+        <p>Укажите хост, порт, логин и пароль ещё до входа в аккаунт. Приложение подключится сразу через него.</p>
+      </div>
+      <div class="card big">
+        <h3>Обновления прямо в приложении</h3>
+        <p>Над списком чатов появляется плашка с новой версией. Кнопка «Обновить» скачивает установщик с индикатором прогресса и открывает его. Если что-то пошло не так, откроется страница релиза.</p>
+      </div>
+      <div class="card">
+        <h3>Premium заметен</h3>
+        <p>Статус показывается в списке чатов, в шапке диалога и в настройках, у премиум-аккаунтов есть отдельный бейдж.</p>
+      </div>
+    </div>
+  </section>
 
-        function syncOsTheme(e) {
-            const isDark = e.matches;
-            document.documentElement.classList.toggle('dark', isDark);
-            const label = document.getElementById('osThemeLabel');
-            if (label) {
-                label.textContent = isDark ? 'Тема ОС: Тёмная' : 'Тема ОС: Светлая';
-            }
-        }
+  <section id="install" class="sec-c">
+    <span class="pill">Загрузка и сборка</span>
+    <h2>Установите MacGram на ваш ПК</h2>
+    <p class="lead">Свежая сборка для всех трёх десктопных ОС берётся из последнего релиза на GitHub.</p>
+    <div class="dlcard">
+      <div class="tabs" role="tablist" aria-label="Операционная система">
+        <span class="thumb"></span>
+        <button type="button" role="tab" aria-selected="true">Windows</button>
+        <button type="button" role="tab" aria-selected="false">macOS 13+</button>
+        <button type="button" role="tab" aria-selected="false">Linux</button>
+      </div>
+      <p class="vnote">Последняя версия: <b id="vv">0.0.6</b></p>
+      <div class="vp"><div class="track">
+        <div class="panel on" role="tabpanel">
+          <div class="row"><div><h3>Установщик NSIS для Windows (x64) <em>WebView2</em></h3><code data-f="win">MacGram_0.0.6_x64-setup.exe</code></div><a class="btn" data-os="win" target="_blank" rel="noopener" href="https://github.com/JunDevX/MacGram/releases/download/v0.0.6/MacGram_0.0.6_x64-setup.exe">Скачать .exe ↗</a></div>
+          <div class="pnote"><b>Примечание для неподписанных NIGHTLY-сборок:</b> при появлении окна SmartScreen нажмите «Подробнее» → «Выполнить в любом случае».</div>
+        </div>
+        <div class="panel" role="tabpanel" inert>
+          <div class="row"><div><h3>Образ диска для macOS (Apple Silicon) <em>macOS 13+</em></h3><code data-f="mac">MacGram_0.0.6_aarch64.dmg</code></div><a class="btn" data-os="mac" target="_blank" rel="noopener" href="https://github.com/JunDevX/MacGram/releases/download/v0.0.6/MacGram_0.0.6_aarch64.dmg">Скачать .dmg ↗</a></div>
+          <div class="pnote"><b>Примечание для неподписанных NIGHTLY-сборок:</b> перетащите приложение в «Программы» и разрешите запуск в «Системных настройках → Конфиденциальность и безопасность» либо выполните <code style="display:inline">xattr -dr com.apple.quarantine /Applications/MacGram.app</code></div>
+        </div>
+        <div class="panel" role="tabpanel" inert>
+          <div class="row"><div><h3>AppImage для Linux (amd64)</h3><code data-f="lin">MacGram_0.0.6_amd64.AppImage</code></div><a class="btn" data-os="lin" target="_blank" rel="noopener" href="https://github.com/JunDevX/MacGram/releases/download/v0.0.6/MacGram_0.0.6_amd64.AppImage">Скачать .AppImage ↗</a></div>
+          <div class="pnote"><b>Примечание для неподписанных NIGHTLY-сборок:</b> сборки пока не подписаны. Сделайте файл исполняемым (<code style="display:inline">chmod +x</code>) и запустите.</div>
+        </div>
+      </div></div>
+    </div>
+  </section>
 
-        // Initial sync and live listener for OS appearance changes
-        syncOsTheme(osDarkMediaQuery);
-        osDarkMediaQuery.addEventListener('change', syncOsTheme);
+  <section id="inside">
+    <h2>Как устроен MacGram</h2>
+    <p class="lead">Интерфейс только рисует, а вся работа с Telegram идёт в Rust.</p>
+    <div class="flow">
+      <div class="node"><h3>Интерфейс</h3><p>React внутри Tauri: чаты, сообщения, темы и анимации.</p></div>
+      <div class="link"><span>invoke</span></div>
+      <div class="node core"><h3>Ядро на Rust</h3><p>Вход, диалоги, история, медиа, прокси и обновления.</p></div>
+      <div class="link"><span>MTProto</span></div>
+      <div class="node"><h3>Telegram</h3><p>Серверы Telegram, доступ через библиотеку grammers.</p></div>
+    </div>
+    <div class="grid sec">
+      <div class="card"><h3>Только безопасные ссылки</h3><p>Ссылки открываются только по схемам https:// и tg://.</p></div>
+      <div class="card"><h3>Сессия на вашем диске</h3><p>Она хранится в SQLite в папке данных приложения.</p></div>
+      <div class="card"><h3>Вложения не исполняются</h3><p>Файлы открываются системным приложением, а не внутри клиента.</p></div>
+    </div>
+  </section>
+</div>
 
-        // 2. Material 3 Ripple Effect on Buttons
-        document.addEventListener('click', function (e) {
-            const btn = e.target.closest('.ripple-btn');
-            if (!btn) return;
-            const circle = document.createElement('span');
-            const diameter = Math.max(btn.clientWidth, btn.clientHeight);
-            const radius = diameter / 2;
-            const rect = btn.getBoundingClientRect();
-            circle.style.width = circle.style.height = `${diameter}px`;
-            circle.style.left = `${e.clientX - rect.left - radius}px`;
-            circle.style.top = `${e.clientY - rect.top - radius}px`;
-            circle.classList.add('ripple-wave');
-            const existing = btn.querySelector('.ripple-wave');
-            if (existing) existing.remove();
-            btn.appendChild(circle);
-        });
+<footer>
+  <div class="wrap">
+    <span>MacGram · open source</span>
+    <span>Проект не связан с Telegram Messenger LLP. «Telegram» — товарный знак его правообладателя.</span>
+    <a href="https://github.com/JunDevX/MacGram">github.com/JunDevX/MacGram</a>
+  </div>
+</footer>
 
-        // 3. IntersectionObserver Scroll Reveal (Material 3 Emphasized)
-        const revealObserver = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    entry.target.classList.add('is-visible');
-                    revealObserver.unobserve(entry.target);
-                }
-            });
-        }, { threshold: 0.1 });
+<script>
+(function(){
+  var win=document.getElementById('win');
+  var VERSION='0.0.6',REPO='JunDevX/MacGram';
+  var kinds={win:[/x64-setup\.exe$/,'MacGram_{v}_x64-setup.exe'],mac:[/\.dmg$/,'MacGram_{v}_aarch64.dmg'],lin:[/\.AppImage$/,'MacGram_{v}_amd64.AppImage']};
+  function apply(v,assets){
+    Object.keys(kinds).forEach(function(k){
+      var name=kinds[k][1].replace('{v}',v),url='https://github.com/'+REPO+'/releases/download/v'+v+'/'+name;
+      (assets||[]).forEach(function(a){if(kinds[k][0].test(a.name)){name=a.name;url=a.browser_download_url}});
+      document.querySelector('a[data-os="'+k+'"]').href=url;
+      document.querySelector('code[data-f="'+k+'"]').textContent=name;
+    });
+    document.getElementById('vv').textContent=v;
+  }
+  apply(VERSION);
+  try{fetch('https://api.github.com/repos/'+REPO+'/releases/latest').then(function(r){return r.ok?r.json():Promise.reject()}).then(function(d){
+    var v=String(d.tag_name||'').replace(/^v/,'');if(v)apply(v,d.assets);
+  }).catch(function(){})}catch(e){}
 
-        document.querySelectorAll('.reveal-item').forEach(el => revealObserver.observe(el));
-
-        // 4. Interactive MacGram Client Mockup Data & Logic
-        const mockChats = [
-            {
-                title: "JunDevX · Dev",
-                avatar: "JD",
-                avatarClass: "m3-primary",
-                premium: true,
-                sub: "в сети · SQLite сессия активна",
-                messages: [
-                    { from: "them", text: "Привет! Собрал MacGram NIGHTLY 0.0.7 на Tauri 2 + grammers 0.12.", time: "11:21" },
-                    { from: "me", text: "Выглядит супер! Узкая панель чатов и скругления 18px прямо как в нативном клиенте macOS.", time: "11:22" },
-                    { from: "them", text: "Да, при этом вся криптография MTProto и кэш работают в чистом Rust без Node.js в рантайме 🚀", time: "11:24" }
-                ]
-            },
-            {
-                title: "Rust & Tauri Community",
-                avatar: "RS",
-                avatarClass: "bg-rose-700 text-white",
-                premium: false,
-                sub: "1 420 участников · 84 в сети",
-                messages: [
-                    { from: "them", text: "Кто уже тестировал SOCKS5 и локальный MTProxy-мост в MacGram?", time: "10:55" },
-                    { from: "them", text: "Настраивается прямо до входа в аккаунт, а потребление RAM всего ~45 МБ!", time: "10:58" }
-                ]
-            },
-            {
-                title: "Дизайн-система",
-                avatar: "UI",
-                avatarClass: "bg-amber-700 text-white",
-                premium: true,
-                sub: "в сети · Темы .attheme / .tdesktop-theme",
-                messages: [
-                    { from: "them", text: "Проверил импорт .attheme и ссылок tg://theme/... — цвета подхватываются мгновенно.", time: "Вчера" },
-                    { from: "me", text: "И пружинные анимации учитывают prefers-reduced-motion!", time: "Вчера" }
-                ]
-            }
-        ];
-
-        let currentChatIdx = 0;
-
-        function renderMessages() {
-            const container = document.getElementById('mockupMessages');
-            const chat = mockChats[currentChatIdx];
-            container.innerHTML = '';
-            chat.messages.forEach(msg => {
-                const isMe = msg.from === 'me';
-                const row = document.createElement('div');
-                row.className = `flex ${isMe ? 'justify-end' : 'justify-start'} msg-bubble-anim`;
-                row.innerHTML = `
-                    <div class="max-w-[80%] px-3.5 py-2 rounded-[18px] text-[13px] leading-snug shadow-xs ${isMe ? 'm3-primary rounded-br-md' : 'm3-surface-high rounded-bl-md'}">
-                        <p>${msg.text}</p>
-                        <div class="text-[10px] opacity-70 text-right mt-1">${msg.time} ${isMe ? '✓✓' : ''}</div>
-                    </div>
-                `;
-                container.appendChild(row);
-            });
-            container.scrollTop = container.scrollHeight;
-        }
-
-        function selectChat(idx) {
-            currentChatIdx = idx;
-            const chat = mockChats[idx];
-            document.getElementById('activeChatTitle').textContent = chat.title;
-            const av = document.getElementById('activeChatAvatar');
-            av.textContent = chat.avatar;
-            av.className = `w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${chat.avatarClass}`;
-            document.getElementById('activeChatSub').textContent = chat.sub;
-            document.getElementById('activeChatPremiumBadge').classList.toggle('hidden', !chat.premium);
-
-            document.querySelectorAll('.chat-row').forEach((btn, i) => {
-                if (i === idx) {
-                    btn.classList.add('m3-secondary-container');
-                    btn.classList.remove('hover:bg-black/5', 'dark:hover:bg-white/5');
-                } else {
-                    btn.classList.remove('m3-secondary-container');
-                    btn.classList.add('hover:bg-black/5', 'dark:hover:bg-white/5');
-                }
-            });
-            renderMessages();
-        }
-
-        function sendMockupMessage() {
-            const input = document.getElementById('mockupMsgInput');
-            const text = input.value.trim();
-            if (!text) return;
-            const now = new Date();
-            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-            mockChats[currentChatIdx].messages.push({ from: 'me', text, time: timeStr });
-            input.value = '';
-            renderMessages();
-        }
-
-        function filterMockupChats() {
-            const q = document.getElementById('chatSearchInput').value.toLowerCase();
-            document.querySelectorAll('.chat-row').forEach((row, i) => {
-                const match = mockChats[i].title.toLowerCase().includes(q);
-                row.style.display = match ? 'flex' : 'none';
-            });
-        }
-
-        function toggleMockupSettings() {
-            document.getElementById('mockupSettingsDrawer').classList.toggle('hidden');
-        }
-
-        function simulateUpdate() {
-            document.getElementById('updaterActionRow').classList.add('hidden');
-            const box = document.getElementById('updaterProgressBox');
-            const bar = document.getElementById('updaterProgressBar');
-            const status = document.getElementById('updaterStatusText');
-            box.classList.remove('hidden');
-
-            let pct = 0;
-            const timer = setInterval(() => {
-                pct += 20;
-                bar.style.width = `${pct}%`;
-                if (pct < 100) {
-                    status.textContent = `Скачивание ассета... ${pct}%`;
-                } else {
-                    clearInterval(timer);
-                    status.textContent = '✓ Готово! Запуск установщика v0.0.7...';
-                }
-            }, 260);
-        }
-
-        function setMockupTheme(mode) {
-            const win = document.getElementById('macgramWindow');
-            ['mockThemeGlass', 'mockThemeAttheme', 'mockThemeTdesktop'].forEach(id => {
-                const btn = document.getElementById(id);
-                btn.className = 'px-3 py-1 rounded-full text-[11px] font-medium m3-surface-high border m3-border-variant hover:opacity-80 transition-all';
-            });
-            const activeBtnId = mode === 'glass' ? 'mockThemeGlass' : mode === 'attheme' ? 'mockThemeAttheme' : 'mockThemeTdesktop';
-            document.getElementById(activeBtnId).className = 'px-3 py-1 rounded-full text-[11px] font-semibold m3-primary-container transition-all';
-
-            if (mode === 'attheme') {
-                win.style.boxShadow = '0 24px 60px -12px rgba(166, 28, 36, 0.35)';
-                win.style.borderColor = '#C93B43';
-            } else if (mode === 'tdesktop') {
-                win.style.boxShadow = '0 24px 60px -12px rgba(115, 90, 46, 0.32)';
-                win.style.borderColor = '#B88940';
-            } else {
-                win.style.boxShadow = '';
-                win.style.borderColor = '';
-            }
-        }
-
-        // Initial render of chat messages
-        renderMessages();
-
-        // 5. Architecture File Inspector
-        const fileDetails = {
-            components: { badge: 'Frontend UI', title: 'src/components/', desc: 'Модульные UI-компоненты интерфейса на React 18 + TypeScript 5: кастомный заголовок окна без рамок (TitleBar), узкая боковая панель диалогов (Sidebar), лента сообщений и выдвижная панель настроек.' },
-            api: { badge: 'IPC Bridge', title: 'src/api.ts', desc: 'Типизированные invoke-обёртки над Tauri 2 IPC для безопасного вызова Rust-команд авторизации, получения диалогов, отправки сообщений и проверки обновлений.' },
-            theme: { badge: 'Theming Engine', title: 'src/theme.ts', desc: 'Движок тем оформления: светлая, тёмная, системная, а также парсер и импорт файлов .attheme, .tdesktop-theme, ссылок tg://theme/... и строк base64.' },
-            styles: { badge: 'Design System', title: 'src/styles.css', desc: 'Дизайн-система macOS-эстетики: стеклянные поверхности, базовый шрифт 13px, пузыри 18px, капсульные кнопки и spring-анимации с поддержкой prefers-reduced-motion.' },
-            main: { badge: 'Rust Entry', title: 'src-tauri/src/main.rs', desc: 'Точка входа Tauri 2 приложения: инициализация окна без системной рамки, регистрация обработчиков команд и управление жизненным циклом.' },
-            telegram: { badge: 'MTProto Core', title: 'src-tauri/src/telegram.rs', desc: 'Ядро работы с Telegram на базе grammers 0.12 (чистый Rust MTProto): вход по номеру и 2FA, SQLite-сессия, история диалогов, отправка сообщений, медиа и прокси SOCKS5/MTProxy.' },
-            updater: { badge: 'Auto Updater', title: 'src-tauri/src/updater.rs', desc: 'Модуль автообновлений: запрашивает GitHub Releases API через reqwest, сверяет тег с CARGO_PKG_VERSION, скачивает ассет (.exe/.dmg/.AppImage) с прогрессом и запускает установщик.' },
-            settings: { badge: 'Config & Storage', title: 'src-tauri/src/settings.rs', desc: 'Управление конфигурацией settings.json (пользовательские api_id / api_hash, параметры прокси, выбранная тема) и директорией кэша $APPDATA.' },
-            models: { badge: 'Serde Models', title: 'src-tauri/src/models.rs', desc: 'Сериализуемые структуры данных (Serde) для строго типизированного обмена данными между нативным бэкендом Rust и React-фронтендом.' },
-            conf: { badge: 'Tauri Config', title: 'src-tauri/tauri.conf.json', desc: 'Конфигурация Tauri 2: параметры окна без рамки, настройки безопасности CSP, ограничения области asset-протокола ($APPDATA/**) и правила сборки бандлов.' }
-        };
-
-        function inspectFile(key) {
-            const item = fileDetails[key];
-            if (!item) return;
-            document.getElementById('inspectorBadge').textContent = item.badge;
-            document.getElementById('inspectorTitle').textContent = item.title;
-            document.getElementById('inspectorDesc').textContent = item.desc;
-
-            document.querySelectorAll('.tree-btn').forEach(btn => {
-                btn.classList.remove('m3-secondary-container', 'font-medium');
-                btn.classList.add('hover:bg-black/5', 'dark:hover:bg-white/5');
-            });
-            event.currentTarget.classList.add('m3-secondary-container', 'font-medium');
-            event.currentTarget.classList.remove('hover:bg-black/5', 'dark:hover:bg-white/5');
-        }
-
-        // 6. OS Download Tabs & Dev Accordion
-        function switchOsTab(os) {
-            ['windows', 'macos', 'linux'].forEach(name => {
-                const tab = document.getElementById(`tab-${name}`);
-                const panel = document.getElementById(`panel-${name}`);
-                if (name === os) {
-                    tab.className = 'os-tab ripple-btn px-5 sm:px-7 py-2.5 rounded-full text-xs sm:text-sm font-semibold m3-primary shadow-sm transition-all';
-                    panel.classList.remove('hidden');
-                    panel.classList.add('msg-bubble-anim');
-                } else {
-                    tab.className = 'os-tab ripple-btn px-5 sm:px-7 py-2.5 rounded-full text-xs sm:text-sm font-medium hover:bg-black/5 dark:hover:bg-white/5 transition-all';
-                    panel.classList.add('hidden');
-                }
-            });
-        }
-
-        function toggleDevAccordion() {
-            const body = document.getElementById('devAccordionBody');
-            const icon = document.getElementById('devAccordionIcon');
-            const isHidden = body.classList.toggle('hidden');
-            icon.textContent = isHidden ? '+' : '−';
-        }
-
-        function copyCommand(elementId, btn) {
-            const text = document.getElementById(elementId).innerText;
-            const textarea = document.createElement('textarea');
-            textarea.value = text;
-            document.body.appendChild(textarea);
-            textarea.select();
-            document.execCommand('copy');
-            document.body.removeChild(textarea);
-
-            const orig = btn.textContent;
-            btn.textContent = 'Скопировано!';
-            setTimeout(() => { btn.textContent = orig; }, 1800);
-        }
-    </script>
+  document.querySelectorAll('.seg button').forEach(function(b){
+    b.addEventListener('click',function(){
+      win.setAttribute('data-wt',b.dataset.t);
+      document.querySelectorAll('.seg button').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});
+    });
+  });
+  document.querySelectorAll('.btn').forEach(function(b){
+    var t=b.textContent.trim(),h='';
+    b.setAttribute('aria-label',t);
+    Array.from(t).forEach(function(c,i){
+      h+=c===' '?'<span class="l sp"><b>&nbsp;</b></span>':'<span class="l" style="--i:'+i+'"><b>'+c+'</b><b>'+c+'</b></span>';
+    });
+    b.innerHTML='<span class="rw" aria-hidden="true">'+h+'</span>';
+    b.addEventListener('pointermove',function(e){var r=b.getBoundingClientRect();b.style.setProperty('--mx',(e.clientX-r.left)+'px');b.style.setProperty('--my',(e.clientY-r.top)+'px')});
+  });
+  var tabs=[].slice.call(document.querySelectorAll('.tabs button')),thumb=document.querySelector('.thumb'),track=document.querySelector('.track'),panels=[].slice.call(document.querySelectorAll('.panel')),cur=0;
+  function sel(i){
+    cur=i;
+    tabs.forEach(function(t,k){t.setAttribute('aria-selected',k===i?'true':'false')});
+    thumb.style.width=tabs[i].offsetWidth+'px';
+    thumb.style.transform='translateX('+tabs[i].offsetLeft+'px)';
+    track.style.transform='translateX(-'+(i*100)+'%)';
+    panels.forEach(function(p,k){p.classList.toggle('on',k===i);if(k===i)p.removeAttribute('inert');else p.setAttribute('inert','')});
+  }
+  tabs.forEach(function(t,i){t.addEventListener('click',function(){sel(i)})});
+  sel(0);
+  window.addEventListener('resize',function(){sel(cur)});
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){sel(cur)});
+})();
+</script>
 </body>
 </html>
