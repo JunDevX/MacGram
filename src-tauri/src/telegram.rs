@@ -548,7 +548,7 @@ pub async fn list_folders(
             ..
         } = match entry {
             tl::enums::DialogFilter::Filter(filter) => filter,
-            tl::enums::DialogFilter::Chatlist(_) => continue,
+            tl::enums::DialogFilter::Chatlist(_) | tl::enums::DialogFilter::Default(_) => continue,
         };
         let mut include = Vec::new();
         let mut exclude = Vec::new();
@@ -1023,7 +1023,11 @@ pub async fn peer_info(
                     channel
                         .admin_rights
                         .as_ref()
-                        .map(|rights| rights.post_messages)
+                        .and_then(|rights| match rights {
+                            tl::enums::ChatAdminRights::Rights(rights) => {
+                                Some(rights.post_messages)
+                            }
+                        })
                         .unwrap_or(false)
                 } else {
                     true
