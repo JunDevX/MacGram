@@ -62,20 +62,19 @@ jobs:
         working-directory: src-tauri
         shell: bash
         run: |
-          set -o pipefail
+          set +e
           cargo check --message-format short 2>&1 | tee cargo-check.log
           status=$?
           if [ "$status" -ne 0 ]; then
-            echo "::error title=cargo exit::$status (log lines: $(wc -l < cargo-check.log))"
-            matches=$(grep -E 'error(\[|:)|^ *--> ' cargo-check.log | head -n 12)
-            if [ -z "$matches" ]; then
-              matches=$(tail -n 25 cargo-check.log)
+            grep -E 'error(\[|:)|^ *--> ' cargo-check.log | head -n 12 > matches.txt
+            if [ ! -s matches.txt ]; then
+              tail -n 25 cargo-check.log > matches.txt
             fi
-            printf '%s\n' "$matches" | head -n 25 | while IFS= read -r line; do
-              line=${line//%/%25}
-              line=${line//$'\r'/}
-              [ -n "$line" ] && echo "::error title=cargo::${line//$'\n'/%0A}"
-            done
+            while IFS= read -r line; do
+              if [ -n "$line" ]; then
+                echo "::error title=cargo::${line//\%/%25}"
+              fi
+            done < matches.txt
           fi
           exit $status
 
