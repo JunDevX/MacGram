@@ -992,7 +992,7 @@ pub async fn peer_info(
             }
             info.about = match full.full_user {
                 tl::enums::UserFull::Full(full) => full.about,
-                tl::enums::UserFull::Community(full) => Some(full.about),
+                tl::enums::UserFull::CommunityFull(full) => Some(full.about),
             };
         }
         PeerKind::Channel => {
@@ -1027,7 +1027,7 @@ pub async fn peer_info(
                 info.is_admin = channel.admin_rights().is_some();
             }
             match full.full_chat {
-                tl::enums::ChatFull::Full(tl::types::ChannelFull {
+                tl::enums::ChatFull::ChannelFull(tl::types::ChannelFull {
                     about,
                     participants_count,
                     online_count,
@@ -1051,7 +1051,7 @@ pub async fn peer_info(
                     info.about = Some(about);
                     info.participants = Some(chat_participant_count(&participants));
                 }
-                tl::enums::ChatFull::Community(tl::types::CommunityFull { about, .. }) => {
+                tl::enums::ChatFull::CommunityFull(tl::types::CommunityFull { about, .. }) => {
                     info.about = Some(about);
                 }
             }
@@ -1082,7 +1082,7 @@ pub async fn peer_info(
                     info.about = Some(about);
                     info.participants = Some(chat_participant_count(&participants));
                 }
-                tl::enums::ChatFull::Full(tl::types::ChannelFull {
+                tl::enums::ChatFull::ChannelFull(tl::types::ChannelFull {
                     about,
                     participants_count,
                     ..
@@ -1090,7 +1090,7 @@ pub async fn peer_info(
                     info.about = Some(about);
                     info.participants = participants_count.map(i64::from);
                 }
-                tl::enums::ChatFull::Community(tl::types::CommunityFull { about, .. }) => {
+                tl::enums::ChatFull::CommunityFull(tl::types::CommunityFull { about, .. }) => {
                     info.about = Some(about);
                 }
             }
