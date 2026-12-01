@@ -1,5 +1,11 @@
 # MacGram
 
+<div align="center">
+  <a href="https://github.com/JunDevX/MacGram">
+    <img src="./assets/cs2-repo-card.svg" alt="MacGram CS2 Telemetry Card" width="720" />
+  </a>
+</div>
+
 Telegram-клиент для рабочего стола в эстетике macOS. Ядро на Rust (MTProto через grammers), интерфейс на React внутри Tauri.
 
 ![build](https://img.shields.io/badge/build-NIGHTLY_0.0.6-0a84ff)
