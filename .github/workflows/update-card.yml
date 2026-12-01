@@ -28,7 +28,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: python .github/scripts/generate_cs2_card.py
+        run: python .github/scripts/generate_card.py
 
       - name: Commit and push generated SVG
         run: |
