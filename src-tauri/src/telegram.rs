@@ -548,7 +548,7 @@ pub async fn list_folders(
             ..
         } = match entry {
             tl::enums::DialogFilter::Filter(filter) => filter,
-            tl::enums::DialogFilter::Chatlist(_) | tl::enums::DialogFilter::Default(_) => continue,
+            tl::enums::DialogFilter::Chatlist(_) | tl::enums::DialogFilter::Default => continue,
         };
         let mut include = Vec::new();
         let mut exclude = Vec::new();
