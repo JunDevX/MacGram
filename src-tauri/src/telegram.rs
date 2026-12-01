@@ -562,9 +562,12 @@ pub async fn list_folders(
                 exclude.push(id);
             }
         }
+        let title = match title {
+            tl::enums::TextWithEntities::Entities(value) => value.text,
+        };
         folders.push(FolderItem {
             id,
-            title: title.text,
+            title,
             emoticon,
             contacts,
             non_contacts,
@@ -992,7 +995,6 @@ pub async fn peer_info(
             }
             info.about = match full.full_user {
                 tl::enums::UserFull::Full(full) => full.about,
-                tl::enums::UserFull::CommunityFull(full) => Some(full.about),
             };
         }
         PeerKind::Channel => {
@@ -1017,14 +1019,16 @@ pub async fn peer_info(
                 info.verified = channel.verified;
                 info.scam = channel.scam;
                 info.fake = channel.fake;
-                info.can_post = match channel.kind() {
-                    Some(ChannelKind::Broadcast) => channel
-                        .admin_rights()
+                info.can_post = if channel.broadcast {
+                    channel
+                        .admin_rights
+                        .as_ref()
                         .map(|rights| rights.post_messages)
-                        .unwrap_or(false),
-                    _ => true,
+                        .unwrap_or(false)
+                } else {
+                    true
                 };
-                info.is_admin = channel.admin_rights().is_some();
+                info.is_admin = channel.admin_rights.is_some();
             }
             match full.full_chat {
                 tl::enums::ChatFull::ChannelFull(tl::types::ChannelFull {
