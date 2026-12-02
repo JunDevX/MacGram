@@ -839,14 +839,20 @@ pub async fn gift_media(
         return Ok(None);
     };
 
-    let document = match action {
+    let sticker = match action {
         tl::enums::MessageAction::StarGift(value) => match &value.gift {
-            tl::enums::StarGift::Gift(gift) => gift.sticker.clone(),
+            tl::enums::StarGift::Gift(gift) => Some(gift.sticker.clone()),
         },
         tl::enums::MessageAction::StarGiftUnique(value) => match &value.gift {
-            tl::enums::StarGift::Gift(gift) => gift.sticker.clone(),
+            tl::enums::StarGift::Gift(gift) => Some(gift.sticker.clone()),
         },
-        _ => return Ok(None),
+        _ => None,
+    };
+    let Some(sticker) = sticker else {
+        return Ok(None);
+    };
+    let tl::enums::Document::Document(document) = sticker else {
+        return Ok(None);
     };
 
     let path = media_dir(&app)?.join(format!("gift-{id}-{message_id}.tgs"));
