@@ -840,8 +840,12 @@ pub async fn gift_media(
     };
 
     let document = match action {
-        tl::enums::MessageAction::StarGift(value) => value.gift.sticker.clone(),
-        tl::enums::MessageAction::StarGiftUnique(value) => value.gift.sticker.clone(),
+        tl::enums::MessageAction::StarGift(value) => match &value.gift {
+            tl::enums::StarGift::Gift(gift) => gift.sticker.clone(),
+        },
+        tl::enums::MessageAction::StarGiftUnique(value) => match &value.gift {
+            tl::enums::StarGift::Gift(gift) => gift.sticker.clone(),
+        },
         _ => return Ok(None),
     };
 
@@ -1554,7 +1558,9 @@ fn gift_info(message: &Message) -> Option<GiftInfo> {
     let action = message.action()?;
     match action {
         tl::enums::MessageAction::StarGift(value) => {
-            let gift = &value.gift;
+            let tl::enums::StarGift::Gift(gift) = &value.gift else {
+                return None;
+            };
             Some(GiftInfo {
                 title: gift
                     .title
@@ -1574,7 +1580,9 @@ fn gift_info(message: &Message) -> Option<GiftInfo> {
             })
         }
         tl::enums::MessageAction::StarGiftUnique(value) => {
-            let gift = &value.gift;
+            let tl::enums::StarGift::Gift(gift) = &value.gift else {
+                return None;
+            };
             Some(GiftInfo {
                 title: gift
                     .title
