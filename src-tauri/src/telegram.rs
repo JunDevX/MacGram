@@ -866,9 +866,11 @@ pub async fn gift_media(
     let sticker = match action {
         tl::enums::MessageAction::StarGift(value) => match &value.gift {
             tl::enums::StarGift::Gift(gift) => Some(gift.sticker.clone()),
+            tl::enums::StarGift::Unique(_) => None,
         },
         tl::enums::MessageAction::StarGiftUnique(value) => match &value.gift {
             tl::enums::StarGift::Gift(gift) => Some(gift.sticker.clone()),
+            tl::enums::StarGift::Unique(_) => None,
         },
         _ => None,
     };
@@ -1591,11 +1593,8 @@ fn reply_keyboard(message: &Message) -> Option<Vec<Vec<BotButton>>> {
 fn gift_info(message: &Message) -> Option<GiftInfo> {
     let action = message.action()?;
     match action {
-        tl::enums::MessageAction::StarGift(value) => {
-            let tl::enums::StarGift::Gift(gift) = &value.gift else {
-                return None;
-            };
-            Some(GiftInfo {
+        tl::enums::MessageAction::StarGift(value) => match &value.gift {
+            tl::enums::StarGift::Gift(gift) => Some(GiftInfo {
                 title: gift
                     .title
                     .clone()
@@ -1611,13 +1610,20 @@ fn gift_info(message: &Message) -> Option<GiftInfo> {
                 limited: gift.limited,
                 number: value.gift_num,
                 has_sticker: true,
-            })
-        }
-        tl::enums::MessageAction::StarGiftUnique(value) => {
-            let tl::enums::StarGift::Gift(gift) = &value.gift else {
-                return None;
-            };
-            Some(GiftInfo {
+            }),
+            tl::enums::StarGift::Unique(gift) => Some(GiftInfo {
+                title: gift.title.clone(),
+                subtitle: Some("улучшен до уникального".to_string()),
+                stars: None,
+                unique: true,
+                upgraded: true,
+                limited: false,
+                number: Some(gift.num),
+                has_sticker: false,
+            }),
+        },
+        tl::enums::MessageAction::StarGiftUnique(value) => match &value.gift {
+            tl::enums::StarGift::Gift(gift) => Some(GiftInfo {
                 title: gift
                     .title
                     .clone()
@@ -1629,8 +1635,18 @@ fn gift_info(message: &Message) -> Option<GiftInfo> {
                 limited: gift.limited,
                 number: None,
                 has_sticker: true,
-            })
-        }
+            }),
+            tl::enums::StarGift::Unique(gift) => Some(GiftInfo {
+                title: gift.title.clone(),
+                subtitle: Some("NFT-подарок".to_string()),
+                stars: None,
+                unique: true,
+                upgraded: true,
+                limited: false,
+                number: Some(gift.num),
+                has_sticker: false,
+            }),
+        },
         tl::enums::MessageAction::GiftStars(value) => Some(GiftInfo {
             title: "Звёзды Telegram".to_string(),
             subtitle: Some(format!("{} звёзд", value.stars)),
