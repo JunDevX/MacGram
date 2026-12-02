@@ -22,6 +22,7 @@ type Props = {
 
 type Page =
   | 'root'
+  | 'look'
   | 'account'
   | 'appearance'
   | 'privacy'
@@ -31,7 +32,24 @@ type Page =
   | 'devices'
   | 'language'
   | 'advanced'
+  | 'hotkeys'
   | 'about';
+
+const PAGE_DEPTH: Record<Page, number> = {
+  root: 0,
+  look: 1,
+  account: 1,
+  appearance: 1,
+  privacy: 1,
+  security: 1,
+  notifications: 1,
+  storage: 1,
+  devices: 1,
+  language: 1,
+  advanced: 1,
+  hotkeys: 1,
+  about: 1,
+};
 
 const THEMES: Array<{ id: ThemeMode; label: string; icon: string }> = [
   { id: 'system', label: 'Системная', icon: 'monitor' },
@@ -59,6 +77,22 @@ function BackHeader({ title, onClose, extra }: { title: string; onClose: () => v
       <h2>{title}</h2>
       {extra}
     </header>
+  );
+}
+
+function PageFrame({
+  page,
+  dir,
+  children,
+}: {
+  page: Page;
+  dir: 'forward' | 'back';
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="settings-view" key={page} data-dir={dir}>
+      {children}
+    </section>
   );
 }
 
@@ -98,6 +132,7 @@ export function Settings({
   onOpenTheme,
 }: Props) {
   const [page, setPage] = useState<Page>('root');
+  const [dir, setDir] = useState<'forward' | 'back'>('forward');
   const [apiId, setApiId] = useState(String(settings.apiId));
   const [apiHash, setApiHash] = useState(settings.apiHash);
   const [host, setHost] = useState(settings.proxy?.host ?? '');
@@ -111,6 +146,7 @@ export function Settings({
   const fileInput = useRef<HTMLInputElement>(null);
 
   const go = (next: Page) => {
+    setDir(PAGE_DEPTH[next] >= PAGE_DEPTH[page] && next !== 'root' ? 'forward' : 'back');
     setPage(next);
     if (next === 'root') setThemeLink('');
   };
@@ -189,7 +225,7 @@ export function Settings({
 
   if (page === 'appearance') {
     return (
-      <section className="settings-view">
+      <PageFrame page={page} dir={dir}>
         <BackHeader title="Оформление" onClose={() => go('root')} />
         <div className="settings-scroll">
           <div className="settings-section">
@@ -329,13 +365,127 @@ export function Settings({
             </div>
           </div>
         </div>
-      </section>
+      </PageFrame>
+    );
+  }
+
+  if (page === 'look') {
+    return (
+      <PageFrame page={page} dir={dir}>
+        <BackHeader title="Внешний вид MacGram" onClose={() => go('root')} />
+        <div className="settings-scroll">
+          <div className="settings-section">
+            <h3>Аватарки</h3>
+            <div className="settings-card">
+              <Row icon="user" label="Форма">
+                <div className="segmented small">
+                  <button
+                    className={prefs.avatarShape === 'round' ? 'active' : ''}
+                    onClick={() => setPrefs({ avatarShape: 'round', avatarRadius: 50 })}
+                  >
+                    Круглые
+                  </button>
+                  <button
+                    className={prefs.avatarShape === 'squircle' ? 'active' : ''}
+                    onClick={() => setPrefs({ avatarShape: 'squircle' })}
+                  >
+                    Квадратные
+                  </button>
+                </div>
+              </Row>
+              <Row icon="drag" label="Скругление">
+                <div className="radius-control">
+                  <input
+                    type="range"
+                    min={0}
+                    max={50}
+                    value={prefs.avatarRadius}
+                    onChange={(event) =>
+                      setPrefs({ avatarShape: 'squircle', avatarRadius: Number(event.target.value) })
+                    }
+                  />
+                  <span>{prefs.avatarRadius}%</span>
+                </div>
+              </Row>
+              <div className="look-preview">
+                <div>
+                  <Avatar peerId={profile?.id ?? 'me'} title={profile?.name ?? 'Вы'} size={58} />
+                  <small>вы</small>
+                </div>
+                <div>
+                  <Avatar peerId="macgram-team" title="MacGram" size={46} />
+                  <small>контакт</small>
+                </div>
+                <div>
+                  <Avatar peerId="macgram-channel" title="Канал" size={34} />
+                  <small>канал</small>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="settings-section">
+            <h3>Тема</h3>
+            <div className="settings-card">
+              <div className="theme-grid">
+                {THEMES.map((theme) => (
+                  <button
+                    key={theme.id}
+                    className={`theme-tile${settings.themeMode === theme.id ? ' active' : ''}`}
+                    onClick={() => onSave({ themeMode: theme.id })}
+                  >
+                    <span className={`theme-preview ${theme.id}`}>
+                      <span className="tp-side" />
+                      <span className="tp-main">
+                        <i />
+                        <i />
+                      </span>
+                    </span>
+                    <span className="theme-label">
+                      <Icon name={theme.icon} size={14} /> {theme.label}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="settings-section">
+            <h3>Цвет акцента</h3>
+            <div className="settings-card accent-card">
+              {ACCENT_LIST.map((item) => (
+                <button
+                  key={item.id}
+                  className={`accent-tile${prefs.accent === item.id ? ' active' : ''}`}
+                  onClick={() => setPrefs({ accent: item.id })}
+                >
+                  <span className="accent-tile-dot" style={{ background: item.swatch }} />
+                  <span className="accent-tile-label">{item.label}</span>
+                  {prefs.accent === item.id && <Icon name="check" size={14} />}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="settings-actions">
+            <button className="pill-btn primary" onClick={onOpenTheme}>
+              <Icon name="palette" size={14} /> Конструктор тем
+            </button>
+            <button
+              className="pill-btn soft"
+              onClick={() => setPrefs({ avatarShape: 'round', avatarRadius: 50, accent: 'green' })}
+            >
+              Сбросить оформление
+            </button>
+          </div>
+        </div>
+      </PageFrame>
     );
   }
 
   if (page === 'account') {
     return (
-      <section className="settings-view">
+      <PageFrame page={page} dir={dir}>
         <BackHeader title="Аккаунт" onClose={() => go('root')} />
         <div className="settings-scroll">
           {profile && (
@@ -379,13 +529,13 @@ export function Settings({
             </div>
           </div>
         </div>
-      </section>
+      </PageFrame>
     );
   }
 
   if (page === 'privacy') {
     return (
-      <section className="settings-view">
+      <PageFrame page={page} dir={dir}>
         <BackHeader title="Конфиденциальность" onClose={() => go('root')} />
         <div className="settings-scroll">
           <div className="settings-card">
@@ -424,13 +574,13 @@ export function Settings({
             и меняются в официальном приложении.
           </p>
         </div>
-      </section>
+      </PageFrame>
     );
   }
 
   if (page === 'security') {
     return (
-      <section className="settings-view">
+      <PageFrame page={page} dir={dir}>
         <BackHeader title="Безопасность" onClose={() => go('root')} />
         <div className="settings-scroll">
           <div className="settings-card">
@@ -462,13 +612,13 @@ export function Settings({
             </p>
           </div>
         </div>
-      </section>
+      </PageFrame>
     );
   }
 
   if (page === 'notifications') {
     return (
-      <section className="settings-view">
+      <PageFrame page={page} dir={dir}>
         <BackHeader title="Уведомления" onClose={() => go('root')} />
         <div className="settings-scroll">
           <div className="settings-card">
@@ -490,13 +640,13 @@ export function Settings({
             операционной системы.
           </p>
         </div>
-      </section>
+      </PageFrame>
     );
   }
 
   if (page === 'storage') {
     return (
-      <section className="settings-view">
+      <PageFrame page={page} dir={dir}>
         <BackHeader title="Данные и память" onClose={() => go('root')} />
         <div className="settings-scroll">
           <div className="settings-card">
@@ -529,13 +679,13 @@ export function Settings({
             Медиа хранится в папке приложения на этом компьютере. Управление кэшем медиа — в разделе «Продвинутые».
           </p>
         </div>
-      </section>
+      </PageFrame>
     );
   }
 
   if (page === 'devices') {
     return (
-      <section className="settings-view">
+      <PageFrame page={page} dir={dir}>
         <BackHeader title="Устройства" onClose={() => go('root')} />
         <div className="settings-scroll">
           <div className="settings-card">
@@ -548,13 +698,13 @@ export function Settings({
             клиента.
           </p>
         </div>
-      </section>
+      </PageFrame>
     );
   }
 
   if (page === 'language') {
     return (
-      <section className="settings-view">
+      <PageFrame page={page} dir={dir}>
         <BackHeader title="Язык" onClose={() => go('root')} />
         <div className="settings-scroll">
           <div className="settings-card">
@@ -565,13 +715,13 @@ export function Settings({
             Автоперевод каналов и сообщений работает на серверах Telegram и доступен в официальном клиенте.
           </p>
         </div>
-      </section>
+      </PageFrame>
     );
   }
 
   if (page === 'advanced') {
     return (
-      <section className="settings-view">
+      <PageFrame page={page} dir={dir}>
         <BackHeader title="Продвинутые" onClose={() => go('root')} />
         <div className="settings-scroll">
           <div className="settings-section">
@@ -642,13 +792,37 @@ export function Settings({
             </div>
           </div>
         </div>
-      </section>
+      </PageFrame>
+    );
+  }
+
+  if (page === 'hotkeys') {
+    return (
+      <PageFrame page={page} dir={dir}>
+        <BackHeader title="Горячие клавиши" onClose={() => go('root')} />
+        <div className="settings-scroll">
+          <div className="settings-card">
+            {HOTKEYS.map((item) => (
+              <Row key={item.label} icon="key" label={item.label}>
+                <span className="hotkey-keys">
+                  {item.keys.map((key) => (
+                    <kbd key={key}>{key}</kbd>
+                  ))}
+                </span>
+              </Row>
+            ))}
+          </div>
+          <p className="hint">
+            На macOS используйте ⌘ вместо Ctrl. Комбинации работают, пока окно MacGram в фокусе.
+          </p>
+        </div>
+      </PageFrame>
     );
   }
 
   if (page === 'about') {
     return (
-      <section className="settings-view">
+      <PageFrame page={page} dir={dir}>
         <BackHeader title="О приложении" onClose={() => go('root')} />
         <div className="settings-scroll">
           <div className="about-hero">
@@ -664,14 +838,23 @@ export function Settings({
             <Row icon="shield" label="Лицензия" value="MIT" />
           </div>
         </div>
-      </section>
+      </PageFrame>
     );
   }
 
   return (
-    <section className="settings-view">
+    <PageFrame page={page} dir={dir}>
       <BackHeader title="Настройки" onClose={onClose} />
       <div className="settings-scroll">
+        <div className="settings-card list">
+          <Row
+            icon="palette"
+            label="Внешний вид MacGram"
+            value="аватарки и темы"
+            onClick={() => go('look')}
+          />
+        </div>
+
         {profile && (
           <button className="settings-profile" onClick={() => go('account')}>
             <Avatar peerId={profile.id} title={profile.name} size={54} premium={profile.premium} online={online} />
@@ -700,6 +883,7 @@ export function Settings({
         <div className="settings-card list">
           <Row icon="lock" label="Безопасность" onClick={() => go('security')} />
           <Row icon="key" label="Продвинутые" onClick={() => go('advanced')} />
+          <Row icon="key" label="Горячие клавиши" onClick={() => go('hotkeys')} />
           <Row icon="info" label="О MacGram" value={APP_BUILD} onClick={() => go('about')} />
         </div>
 
@@ -749,9 +933,19 @@ export function Settings({
           </button>
         </div>
       </div>
-    </section>
+    </PageFrame>
   );
 }
+
+const HOTKEYS: Array<{ label: string; keys: string[] }> = [
+  { label: 'Настройки', keys: ['⌘', ','] },
+  { label: 'Поиск по чатам', keys: ['⌘', 'K'] },
+  { label: 'Поиск в открытом чате', keys: ['⌘', 'F'] },
+  { label: 'Чаты / Профиль / Настройки', keys: ['⌘', '1–3'] },
+  { label: 'Свернуть окно', keys: ['⌘', 'M'] },
+  { label: 'Закрыть окно или меню', keys: ['Esc'] },
+  { label: 'Предыдущий / следующий чат', keys: ['⌥', '↑↓'] },
+];
 
 const ACCENT_LIST = [
   { id: 'green' as const, label: 'Зелёная', swatch: '#4fae4e' },

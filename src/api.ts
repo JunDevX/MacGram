@@ -20,6 +20,7 @@ export const api = {
   app: {
     info: () => invoke<AppInfo>('app_info'),
     openExternal: (url: string) => invoke<boolean>('open_url', { url }),
+    openMiniApp: (url: string, title?: string) => invoke<boolean>('open_miniapp', { url, title }),
   },
   win: {
     minimize: () => invoke<void>('window_minimize'),
@@ -56,6 +57,9 @@ export const api = {
     url: (peerId: string, id: number) => invoke<string | null>('media_url', { peerId, messageId: id }),
     open: (peerId: string, id: number) => invoke<OpenResult>('open_media', { peerId, messageId: id }),
     src: (path: string) => convertFileSrc(path),
+  },
+  gifts: {
+    media: (peerId: string, id: number) => invoke<string | null>('gift_media', { peerId, messageId: id }),
   },
   misc: {
     packs: () => invoke<PremiumPack[]>('sticker_packs'),

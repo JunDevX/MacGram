@@ -132,6 +132,7 @@ type MessageListProps = {
   onTgLink: (target: { tg?: number | null; username?: string | null; url: string }) => void;
   onToast: (text: string) => void;
   renderMedia: (message: MessageItem) => React.ReactNode;
+  renderGift: (message: MessageItem) => React.ReactNode;
   renderButtons: (message: MessageItem) => React.ReactNode;
   onMessageMenu: (event: React.MouseEvent, message: MessageItem) => void;
 };
@@ -151,6 +152,7 @@ export function MessageList({
   onTgLink,
   onToast,
   renderMedia,
+  renderGift,
   renderButtons,
   onMessageMenu,
 }: MessageListProps) {
@@ -286,6 +288,7 @@ export function MessageList({
                 >
                   {showSender && <div className="bubble-sender">{message.senderName}</div>}
                   {message.media && renderMedia(message)}
+                  {message.gift && renderGift(message)}
                   {message.text && (
                     <RichText
                       text={message.text}

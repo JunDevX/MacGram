@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './styles.css';
 import './styles.telegram.css';
+import './styles.nightly.css';
 
 async function bootstrap() {
   if (import.meta.env.DEV && !('__TAURI_INTERNALS__' in window)) {

@@ -60,11 +60,16 @@ cargo fmt --check --manifest-path src-tauri/Cargo.toml
 
 Полную сборку Rust на Windows без MSVC выполнить нельзя — она идёт через GitHub Actions (`.github/workflows/build.yml`). Для проверки используйте `workflow_dispatch` и артефакты; релиз создаётся только по тегу `v*`.
 
+Описание релиза берётся из `.github/release-notes/<версия>.md` и дополняется автоматически сгенерированным списком изменений. Перед тегом обновите этот файл, `README.md`, `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` и константы `APP_BUILD` в `src/constants.ts` и `src-tauri/src/models.rs`.
+
 ## Структура проекта
 
 - `src/` — React-интерфейс, компоненты и стили.
 - `src/api.ts` — мост к Tauri-командам.
-- `src-tauri/src/telegram.rs` — работа с Telegram, чаты, сообщения, медиа, прокси.
+- `src/prefs.ts` — локальные настройки интерфейса (акцент, форма и радиус аватаров, панели).
+- `src/styles.nightly.css` — переходы страниц настроек, меню вложений, карточки подарков и кнопки ботов.
+- `src/components/Gift.tsx` — подарки Telegram и панель кнопок бота.
+- `src-tauri/src/telegram.rs` — работа с Telegram, чаты, сообщения, медиа, подарки, кнопки ботов, прокси.
 - `src-tauri/src/models.rs` — модели, которые сериализуются в интерфейс.
 - `src-tauri/src/mtproxy.rs` — локальный мост MTProxy → SOCKS5.
 - `native/` — экспериментальный нативный каркас; не развивайте его без отдельной договорённости.

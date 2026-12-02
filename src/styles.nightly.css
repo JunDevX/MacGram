@@ -1,0 +1,424 @@
+/* MacGram NIGHTLY 0.0.7 — переходы, меню скрепки, подарки и кнопки ботов */
+
+/* ---------- Переходы между страницами настроек и профиля ---------- */
+.settings-view[data-dir='forward'] {
+  animation: page-forward 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.settings-view[data-dir='back'] {
+  animation: page-back 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes page-forward {
+  from {
+    opacity: 0;
+    transform: translateX(26px) scale(0.992);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes page-back {
+  from {
+    opacity: 0;
+    transform: translateX(-22px) scale(0.992);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+.settings-scroll {
+  scroll-behavior: smooth;
+}
+
+/* ---------- Внешний вид MacGram ---------- */
+.radius-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.radius-control input[type='range'] {
+  width: 132px;
+  accent-color: var(--accent);
+}
+
+.radius-control span {
+  min-width: 34px;
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+.look-preview {
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+  padding: 14px 16px 18px;
+}
+
+.look-preview > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+
+.look-preview small {
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.look-preview .avatar {
+  transition: border-radius 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ---------- Горячие клавиши ---------- */
+.hotkey-keys {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.hotkey-keys kbd {
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 1;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: var(--hover);
+  box-shadow: inset 0 0 0 0.5px var(--line);
+  color: var(--text-2);
+}
+
+/* ---------- Кнопка настроек сверху справа ---------- */
+.empty-topbar {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  display: flex;
+  gap: 8px;
+  z-index: 3;
+  animation: fade-in 0.24s ease both;
+}
+
+.chat-pane.empty {
+  position: relative;
+}
+
+.chat-settings {
+  color: var(--text-2);
+}
+
+.chat-settings:hover {
+  color: var(--text);
+}
+
+/* ---------- Меню скрепки ---------- */
+.attach-wrap {
+  position: relative;
+}
+
+.attach-wrap .composer-icon {
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), color 0.16s, background 0.16s;
+}
+
+.attach-wrap.open .composer-icon {
+  transform: rotate(135deg);
+  color: var(--accent);
+}
+
+.attach-menu {
+  position: absolute;
+  left: -6px;
+  bottom: calc(100% + 12px);
+  width: 258px;
+  padding: 8px;
+  border-radius: 18px;
+  background: var(--panel-solid, var(--panel));
+  box-shadow: var(--shadow-2);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 40;
+  transform-origin: bottom left;
+  animation: attach-pop 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes attach-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.attach-menu .attach-head {
+  padding: 6px 10px 8px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.attach-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px;
+  border-radius: 12px;
+  text-align: left;
+  color: var(--text);
+  opacity: 0;
+  animation: attach-item-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.attach-item:nth-child(2) {
+  animation-delay: 0.03s;
+}
+.attach-item:nth-child(3) {
+  animation-delay: 0.06s;
+}
+.attach-item:nth-child(4) {
+  animation-delay: 0.09s;
+}
+.attach-item:nth-child(5) {
+  animation-delay: 0.12s;
+}
+
+@keyframes attach-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.attach-item:hover {
+  background: var(--hover);
+}
+
+.attach-item:active {
+  transform: scale(0.985);
+}
+
+.attach-item .attach-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--hover);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.attach-item.wallet .attach-icon {
+  color: #f4b400;
+}
+
+.attach-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.attach-item-text b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.attach-item-text small {
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+/* ---------- Кнопки ботов ---------- */
+.bot-button.webapp::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 2px;
+  background: var(--accent);
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.bot-button:disabled {
+  opacity: 0.55;
+}
+
+.bot-keyboard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 2px;
+  animation: keyboard-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes keyboard-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.bot-keyboard-row {
+  display: flex;
+  gap: 6px;
+}
+
+.bot-keyboard-btn {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: var(--card-2, var(--hover));
+  box-shadow: inset 0 0 0 0.5px var(--line);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  transition: background 0.16s, transform 0.12s;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bot-keyboard-btn:hover {
+  background: var(--hover);
+}
+
+.bot-keyboard-btn:active {
+  transform: scale(0.98);
+}
+
+/* ---------- Подарки Telegram и NFT ---------- */
+.gift-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 210px;
+  max-width: 290px;
+  padding: 12px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(244, 180, 0, 0.16), rgba(255, 120, 190, 0.14));
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.14);
+  animation: gift-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes gift-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.gift-art {
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(150deg, #ffd54a, #ff8fb1 60%, #b98cff);
+  color: #3a2a00;
+  overflow: hidden;
+}
+
+.gift-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.gift-art.lottie .lottie-host {
+  width: 100%;
+  height: 100%;
+}
+
+.gift-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.gift-body b {
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.gift-body small {
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.gift-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.gift-badge {
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gift-badge.unique {
+  background: linear-gradient(120deg, #ffd54a, #ff9ecb);
+  color: #402000;
+}
+
+/* ---------- Плавное появление медиа и мини-приложений ---------- */
+.mini-app-frame {
+  border: none;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-view[data-dir],
+  .attach-menu,
+  .attach-item,
+  .gift-card,
+  .bot-keyboard {
+    animation: none !important;
+  }
+}

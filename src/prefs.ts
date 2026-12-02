@@ -6,6 +6,7 @@ export const NAV_TABS: NavTab[] = ['chats', 'profile', 'settings'];
 export const DEFAULT_PREFS: Prefs = {
   accent: 'green',
   avatarShape: 'round',
+  avatarRadius: 50,
   showStories: true,
   messageScale: 1,
   navOrder: ['chats', 'profile', 'settings'],
@@ -45,6 +46,10 @@ function sanitize(raw: unknown): Prefs {
       typeof value.messageScale === 'number'
         ? Math.min(1.25, Math.max(0.85, value.messageScale))
         : DEFAULT_PREFS.messageScale,
+    avatarRadius:
+      typeof value.avatarRadius === 'number'
+        ? Math.min(50, Math.max(0, Math.round(value.avatarRadius)))
+        : DEFAULT_PREFS.avatarRadius,
   };
 }
 

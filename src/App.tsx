@@ -271,7 +271,10 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setViewer(null);
+      if (event.key === 'Escape') {
+        setViewer(null);
+        setOverlaySettings(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -528,6 +531,65 @@ export default function App() {
     }
   };
 
+  const stepChat = (delta: number) => {
+    const list = chatsRef.current;
+    if (!list.length) return;
+    const index = list.findIndex((chat) => chat.id === activeRef.current);
+    const from = index === -1 ? (delta > 0 ? -1 : 0) : index;
+    const next = list[Math.max(0, Math.min(list.length - 1, from + delta))];
+    if (next) void openChat(next.id);
+  };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const mod = event.metaKey || event.ctrlKey;
+      const target = event.target as HTMLElement | null;
+      const typing = Boolean(
+        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable),
+      );
+
+      if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+        event.preventDefault();
+        stepChat(event.key === 'ArrowUp' ? -1 : 1);
+        return;
+      }
+      if (!mod) return;
+
+      switch (event.key.toLowerCase()) {
+        case ',':
+          event.preventDefault();
+          setSection((prev) => (prev === 'settings' ? 'chats' : 'settings'));
+          break;
+        case 'k':
+          event.preventDefault();
+          setSection('chats');
+          window.dispatchEvent(new CustomEvent('macgram:search-chats'));
+          break;
+        case 'f':
+          if (typing) return;
+          event.preventDefault();
+          window.dispatchEvent(new CustomEvent('macgram:search-chat'));
+          break;
+        case 'm':
+          event.preventDefault();
+          api.win.minimize().catch(() => undefined);
+          break;
+        case '1':
+        case '2':
+        case '3': {
+          event.preventDefault();
+          const tabs: Section[] = ['chats', 'profile', 'settings'];
+          setSection(tabs[Number(event.key) - 1]);
+          break;
+        }
+        default:
+          break;
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const activeChat = useMemo(() => chats.find((chat) => chat.id === activeId) ?? null, [chats, activeId]);
   const totalUnread = useMemo(() => chats.reduce((sum, chat) => sum + chat.unread, 0), [chats]);
   const profile: Profile | undefined = auth.profile;
@@ -641,6 +703,7 @@ export default function App() {
               onSendFile={sendFile}
               onLoadMore={loadMore}
               onBack={closeChat}
+              onSettings={() => setSection('settings')}
               onBotButton={pressBotButton}
               onTgLink={resolveTarget}
               onOpenPeer={openPeer}

@@ -145,6 +145,16 @@ export function Sidebar({
   });
   const tabsRef = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const focus = () => {
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    };
+    window.addEventListener('macgram:search-chats', focus);
+    return () => window.removeEventListener('macgram:search-chats', focus);
+  }, []);
 
   useEffect(() => {
     if (typeof folder === 'number' && !folders.some((item) => item.id === folder)) setFolder('all');
@@ -282,6 +292,7 @@ export function Sidebar({
         </div>
         <label className="search-field">
           <input
+            ref={searchRef}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Поиск"

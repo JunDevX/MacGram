@@ -52,6 +52,29 @@ fn window_minimize(window: tauri::Window) {
 }
 
 #[tauri::command]
+fn open_miniapp(app: AppHandle, url: String, title: Option<String>) -> Result<bool, String> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Ok(false);
+    }
+    let target = url.parse::<tauri::Url>().map_err(|err| err.to_string())?;
+    let label = format!(
+        "miniapp-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|value| value.as_millis())
+            .unwrap_or(0)
+    );
+    let window = tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::External(target))
+        .title(title.unwrap_or_else(|| "Mini App".to_string()))
+        .inner_size(440.0, 760.0)
+        .min_inner_size(360.0, 520.0)
+        .build()
+        .map_err(|err| err.to_string())?;
+    let _ = window.set_focus();
+    Ok(true)
+}
+
+#[tauri::command]
 fn window_toggle_maximize(window: tauri::Window) {
     let maximized = window.is_maximized().unwrap_or(false);
     let _ = if maximized {
@@ -147,6 +170,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             app_info,
             open_url,
+            open_miniapp,
             window_minimize,
             window_toggle_maximize,
             window_close,
@@ -165,6 +189,7 @@ fn main() {
             telegram::mark_read,
             telegram::avatar,
             telegram::media_url,
+            telegram::gift_media,
             telegram::open_media,
             telegram::click_button,
             telegram::peer_info,

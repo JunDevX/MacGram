@@ -33,6 +33,7 @@ export type Settings = {
 export type Prefs = {
   accent: AccentId;
   avatarShape: AvatarShape;
+  avatarRadius: number;
   showStories: boolean;
   messageScale: number;
   navOrder: NavTab[];
@@ -126,10 +127,24 @@ export type MediaInfo = {
   size?: number;
 };
 
+export type BotButtonKind = 'callback' | 'url' | 'webapp' | 'copy' | 'text' | 'disabled';
+
 export type BotButton = {
   text: string;
   url?: string | null;
   data?: string | null;
+  kind?: BotButtonKind;
+};
+
+export type GiftInfo = {
+  title: string;
+  subtitle?: string | null;
+  stars?: number | null;
+  unique?: boolean;
+  upgraded?: boolean;
+  limited?: boolean;
+  number?: number | null;
+  hasSticker?: boolean;
 };
 
 export type MessageItem = {
@@ -142,6 +157,8 @@ export type MessageItem = {
   media: MediaInfo | null;
   service: boolean;
   buttons: BotButton[][];
+  keyboard?: BotButton[][] | null;
+  gift?: GiftInfo | null;
 };
 
 export type PeerInfo = {

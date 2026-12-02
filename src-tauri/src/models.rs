@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-pub const APP_BUILD: &str = "NIGHTLY 0.0.6";
+pub const APP_BUILD: &str = "NIGHTLY 0.0.7";
 pub const REPO_URL: &str = "https://github.com/JunDevX/MacGram";
 pub const REPO_API: &str = "https://api.github.com/repos/JunDevX/MacGram/releases?per_page=10";
 pub const DEFAULT_API_ID: i32 = 33030481;
@@ -114,6 +114,20 @@ pub struct BotButton {
     pub text: String,
     pub url: Option<String>,
     pub data: Option<String>,
+    pub kind: String,
+}
+
+#[derive(Serialize, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct GiftInfo {
+    pub title: String,
+    pub subtitle: Option<String>,
+    pub stars: Option<i64>,
+    pub unique: bool,
+    pub upgraded: bool,
+    pub limited: bool,
+    pub number: Option<i32>,
+    pub has_sticker: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -137,6 +151,8 @@ pub struct MessageItem {
     pub media: Option<MediaInfo>,
     pub service: bool,
     pub buttons: Vec<Vec<BotButton>>,
+    pub keyboard: Option<Vec<Vec<BotButton>>>,
+    pub gift: Option<GiftInfo>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]

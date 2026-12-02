@@ -203,6 +203,7 @@ export function applyTheme(settings: Settings | null, prefs: Prefs, systemDark: 
   root.dataset.theme = resolved;
   root.dataset.accent = prefs.accent;
   root.dataset.avatar = prefs.avatarShape;
+  root.style.setProperty('--avatar-radius', `${prefs.avatarRadius ?? 50}%`);
   root.style.setProperty('--msg-scale', String(prefs.messageScale));
   for (const variable of APPLIED) root.style.removeProperty(variable);
   for (const [variable, value] of Object.entries(accentVars(prefs.accent, resolved))) {

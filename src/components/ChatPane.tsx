@@ -1,11 +1,12 @@
 ﻿import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { invoke } from '@tauri-apps/api/core';
-import type { ChatItem, MessageItem, PeerInfo } from '../types';
+import type { BotButton, ChatItem, MessageItem, PeerInfo } from '../types';
 import { api, formatDay, formatSize, formatTime } from '../api';
 import { Icon } from './Icons';
 import { Avatar } from './Avatar';
 import { MessageList, StickerMedia, LottieFile, useDraft, hueOf } from './MessageList';
+import { BotKeyboard, GiftCard } from './Gift';
 import { EmojiPicker, type PremiumPack } from '../rich';
 import { usePrefs } from '../prefs';
 import { useZapi } from '../zapi';
@@ -24,6 +25,7 @@ type Props = {
   onSendFile: (path: string) => void;
   onLoadMore: () => void;
   onBack: () => void;
+  onSettings: () => void;
   onBotButton: (message: MessageItem, data: string) => void;
   onTgLink: (target: { tg?: number | null; username?: string | null; url: string }) => void;
   onOpenPeer: (info: PeerInfo, chat: ChatItem) => void;
@@ -48,6 +50,7 @@ export function ChatPane({
   onSendFile,
   onLoadMore,
   onBack,
+  onSettings,
   onBotButton,
   onTgLink,
   onOpenPeer,
@@ -63,6 +66,12 @@ export function ChatPane({
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [premiumPacks, setPremiumPacks] = useState<PremiumPack[]>([]);
   const zapi = useZapi(chat?.kind === 'user' ? chat.id : null);
+
+  useEffect(() => {
+    const open = () => setSearchOpen(true);
+    window.addEventListener('macgram:search-chat', open);
+    return () => window.removeEventListener('macgram:search-chat', open);
+  }, []);
 
   useEffect(() => {
     setSearchOpen(false);
@@ -106,6 +115,16 @@ export function ChatPane({
   if (!chat) {
     return (
       <section className="chat-pane empty">
+        <div className="empty-topbar">
+          <button
+            className="round-btn ghost glass"
+            onClick={onSettings}
+            aria-label="Настройки"
+            title="Настройки (⌘,)"
+          >
+            <Icon name="sliders" size={17} />
+          </button>
+        </div>
         <div className="welcome">
           <div className="welcome-mark">
             <Icon name="send" size={30} filled />
@@ -119,6 +138,8 @@ export function ChatPane({
   }
 
   const canPost = chat.kind !== 'channel' || chat.canPost !== false;
+  const botKeyboard =
+    [...messages].reverse().find((message) => message.keyboard && message.keyboard.length)?.keyboard ?? null;
   const subtitle = subtitleOf(chat, info);
 
   const renderMedia = (message: MessageItem) => (
@@ -130,6 +151,40 @@ export function ChatPane({
     />
   );
 
+  const renderGift = (message: MessageItem) => <GiftCard peerId={chat.id} message={message} />;
+
+  const pressButton = (message: MessageItem, button: BotButton) => {
+    switch (button.kind) {
+      case 'webapp':
+        if (button.url) {
+          api.app
+            .openMiniApp(button.url, button.text)
+            .then((ok) => {
+              if (!ok) openSmartLink(button.url!, onTgLink);
+            })
+            .catch(() => openSmartLink(button.url!, onTgLink));
+        }
+        break;
+      case 'copy':
+        if (button.data) {
+          void navigator.clipboard
+            ?.writeText(button.data)
+            .then(() => toast('Скопировано', 'success'))
+            .catch(() => toast('Не удалось скопировать', 'error'));
+        }
+        break;
+      case 'url':
+        if (button.url) openSmartLink(button.url, onTgLink);
+        break;
+      case 'disabled':
+        break;
+      default:
+        if (button.data) onBotButton(message, button.data);
+        else if (button.url) openSmartLink(button.url, onTgLink);
+        break;
+    }
+  };
+
   const renderButtons = (message: MessageItem) =>
     message.buttons.length ? (
       <div className="bot-buttons">
@@ -138,11 +193,9 @@ export function ChatPane({
             {row.map((button, buttonIndex) => (
               <button
                 key={buttonIndex}
-                className="bot-button"
-                onClick={() => {
-                  if (button.url) openSmartLink(button.url, onTgLink);
-                  else if (button.data) onBotButton(message, button.data);
-                }}
+                className={`bot-button${button.kind === 'webapp' ? ' webapp' : ''}`}
+                disabled={button.kind === 'disabled'}
+                onClick={() => pressButton(message, button)}
               >
                 {button.text}
               </button>
@@ -208,6 +261,14 @@ export function ChatPane({
           >
             <Icon name="more" size={17} />
           </button>
+          <button
+            className="round-btn ghost glass chat-settings"
+            onClick={onSettings}
+            aria-label="Настройки"
+            title="Настройки (⌘,)"
+          >
+            <Icon name="sliders" size={17} />
+          </button>
         </div>
       </header>
 
@@ -252,6 +313,7 @@ export function ChatPane({
           onTgLink={onTgLink}
           onToast={(text) => toast(text, 'error')}
           renderMedia={renderMedia}
+          renderGift={renderGift}
           renderButtons={renderButtons}
           onMessageMenu={(event, message) => {
             event.preventDefault();
@@ -261,6 +323,20 @@ export function ChatPane({
       </div>
 
       <div className="chat-footer">
+        {botKeyboard && (
+          <BotKeyboard
+            rows={botKeyboard}
+            onPress={(button) => {
+              if (button.kind === 'webapp' && button.url) {
+                api.app
+                  .openMiniApp(button.url, button.text)
+                  .catch(() => openSmartLink(button.url!, onTgLink));
+              } else {
+                onSend(button.text);
+              }
+            }}
+          />
+        )}
         {canPost ? (
           <Composer
             peerId={chat.id}
@@ -511,20 +587,69 @@ function Composer({
   const prefs = usePrefs();
   const [text, setText, clear] = useDraft(peerId, prefs.saveDrafts);
   const [busy, setBusy] = useState(false);
+  const [attachOpen, setAttachOpen] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
 
-  const pickFile = async () => {
+  useEffect(() => {
+    if (!attachOpen) return;
+    const close = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('.attach-menu') || target.closest('.attach-wrap')) return;
+      setAttachOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setAttachOpen(false);
+    };
+    window.addEventListener('mousedown', close);
+    window.addEventListener('keydown', escape);
+    return () => {
+      window.removeEventListener('mousedown', close);
+      window.removeEventListener('keydown', escape);
+    };
+  }, [attachOpen]);
+
+  const pickFiles = async (mode: 'files' | 'media' | 'documents') => {
     if (busy) return;
+    setAttachOpen(false);
     setBusy(true);
     try {
       const { open } = await import('@tauri-apps/plugin-dialog');
-      const selected = await open({ multiple: false, directory: false, title: 'Отправить файл' });
-      if (typeof selected === 'string') onAttach(selected);
+      const filters =
+        mode === 'media'
+          ? [
+              {
+                name: 'Фото и видео',
+                extensions: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'bmp', 'mp4', 'mov', 'mkv', 'webm', 'avi'],
+              },
+            ]
+          : mode === 'documents'
+            ? [
+                {
+                  name: 'Документы',
+                  extensions: ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv', 'rtf', 'zip', 'rar', '7z'],
+                },
+              ]
+            : undefined;
+      const selected = await open({
+        multiple: mode !== 'media',
+        directory: false,
+        title:
+          mode === 'media' ? 'Отправить фото и видео' : mode === 'documents' ? 'Отправить документы' : 'Отправить файлы',
+        filters,
+      });
+      const paths = Array.isArray(selected) ? selected : typeof selected === 'string' ? [selected] : [];
+      for (const path of paths) onAttach(path);
     } catch (err) {
       onToast(String(err));
     } finally {
       setBusy(false);
     }
+  };
+
+  const openWallet = () => {
+    setAttachOpen(false);
+    api.app.openExternal('https://t.me/wallet').catch((err) => onToast(String(err)));
+    toast('Открываю Wallet в Telegram', 'info', 'Wallet');
   };
 
   const grow = () => {
@@ -554,6 +679,7 @@ function Composer({
     onSend(value);
     clear();
     setEmojiOpen(false);
+    setAttachOpen(false);
     requestAnimationFrame(() => {
       if (field.current) {
         field.current.style.height = '24px';
@@ -590,16 +716,60 @@ function Composer({
         />
       )}
       <div className="composer-field">
-        <button
-          type="button"
-          className="composer-icon"
-          onClick={pickFile}
-          disabled={busy}
-          aria-label="Прикрепить файл"
-          title="Прикрепить файл"
-        >
-          <Icon name="paperclip" size={20} />
-        </button>
+        <div className={`attach-wrap${attachOpen ? ' open' : ''}`}>
+          <button
+            type="button"
+            className="composer-icon"
+            onClick={() => setAttachOpen((value) => !value)}
+            disabled={busy}
+            aria-label="Прикрепить"
+            aria-expanded={attachOpen}
+            title="Прикрепить"
+          >
+            <Icon name="paperclip" size={20} />
+          </button>
+          {attachOpen && (
+            <div className="attach-menu" role="menu">
+              <div className="attach-head">Прикрепить</div>
+              <button type="button" className="attach-item" onClick={() => pickFiles('files')}>
+                <span className="attach-icon">
+                  <Icon name="file" size={17} />
+                </span>
+                <span className="attach-item-text">
+                  <b>Файлы</b>
+                  <small>любой файл с компьютера</small>
+                </span>
+              </button>
+              <button type="button" className="attach-item" onClick={() => pickFiles('media')}>
+                <span className="attach-icon">
+                  <Icon name="image" size={17} />
+                </span>
+                <span className="attach-item-text">
+                  <b>Медиа</b>
+                  <small>фото и видео</small>
+                </span>
+              </button>
+              <button type="button" className="attach-item" onClick={() => pickFiles('documents')}>
+                <span className="attach-icon">
+                  <Icon name="folder" size={17} />
+                </span>
+                <span className="attach-item-text">
+                  <b>Документы</b>
+                  <small>PDF, Office, архивы</small>
+                </span>
+              </button>
+              <button type="button" className="attach-item wallet" onClick={openWallet}>
+                <span className="attach-icon">
+                  <Icon name="star" size={17} />
+                </span>
+                <span className="attach-item-text">
+                  <b>Wallet</b>
+                  <small>Telegram Wallet и Stars</small>
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
         <button
           type="button"
           className={`composer-icon emoji-toggle${emojiOpen ? ' active' : ''}`}

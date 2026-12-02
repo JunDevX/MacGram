@@ -818,6 +818,57 @@ pub async fn media_url(
 }
 
 #[tauri::command]
+pub async fn gift_media(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    peer_id: String,
+    message_id: i32,
+) -> Result<Option<String>, String> {
+    let client = ensure_connected(&app, &state).await?;
+    let id: i64 = peer_id
+        .parse()
+        .map_err(|_| "Некорректный идентификатор чата".to_string())?;
+    let peer_ref = {
+        let peers = state.peers.lock().await;
+        peers.get(&id).copied()
+    }
+    .ok_or_else(|| "Чат не найден".to_string())?;
+
+    let message = fetch_message(&client, peer_ref, message_id).await?;
+    let Some(action) = message.action() else {
+        return Ok(None);
+    };
+
+    let document = match action {
+        tl::enums::MessageAction::StarGift(value) => value.gift.sticker.clone(),
+        tl::enums::MessageAction::StarGiftUnique(value) => value.gift.sticker.clone(),
+        _ => return Ok(None),
+    };
+
+    let path = media_dir(&app)?.join(format!("gift-{id}-{message_id}.tgs"));
+    if !std::fs::metadata(&path)
+        .map(|meta| meta.len() > 0)
+        .unwrap_or(false)
+    {
+        if path.exists() {
+            let _ = std::fs::remove_file(&path);
+        }
+        if client.download_media(&document, &path).await.is_err() {
+            let _ = std::fs::remove_file(&path);
+            return Ok(None);
+        }
+        if !std::fs::metadata(&path)
+            .map(|meta| meta.len() > 0)
+            .unwrap_or(false)
+        {
+            let _ = std::fs::remove_file(&path);
+            return Ok(None);
+        }
+    }
+    Ok(Some(path.to_string_lossy().to_string()))
+}
+
+#[tauri::command]
 pub async fn open_media(
     app: AppHandle,
     state: State<'_, TgState>,
@@ -1441,24 +1492,116 @@ fn reply_buttons(message: &Message) -> Vec<Vec<BotButton>> {
                 .into_iter()
                 .map(|button| {
                     let tl::enums::KeyboardInlineButton::Button(button) = button;
-                    let (url, data) = match button.r#type {
-                        tl::enums::InlineButtonType::Url(value) => (Some(value.url), None),
-                        tl::enums::InlineButtonType::WebView(value) => (Some(value.url), None),
+                    let (url, data, kind) = match button.r#type {
+                        tl::enums::InlineButtonType::Url(value) => (Some(value.url), None, "url"),
+                        tl::enums::InlineButtonType::WebView(value) => (Some(value.url), None, "webapp"),
                         tl::enums::InlineButtonType::Callback(value) => {
-                            (None, Some(hex_encode(&value.data)))
+                            (None, Some(hex_encode(&value.data)), "callback")
                         }
-                        _ => (None, None),
+                        tl::enums::InlineButtonType::Copy(value) => (None, Some(value.copy_text), "copy"),
+                        _ => (None, None, "unsupported"),
                     };
                     BotButton {
                         text: button.text,
                         url,
                         data,
+                        kind: kind.to_string(),
                     }
                 })
                 .collect()
         })
         .filter(|row: &Vec<BotButton>| !row.is_empty())
         .collect()
+}
+
+fn reply_keyboard(message: &Message) -> Option<Vec<Vec<BotButton>>> {
+    let markup = message.reply_markup()?;
+    let tl::enums::ReplyMarkup::ReplyKeyboardMarkup(markup) = markup else {
+        return None;
+    };
+    let rows: Vec<Vec<BotButton>> = markup
+        .rows
+        .into_iter()
+        .map(|row| {
+            let tl::enums::KeyboardButtonRow::Row(row) = row;
+            row.buttons
+                .into_iter()
+                .map(|button| {
+                    let tl::enums::KeyboardButton::Button(button) = button;
+                    let (url, kind) = match button.r#type {
+                        tl::enums::ButtonType::SimpleWebView(value) => (Some(value.url), "webapp"),
+                        _ => (None, "text"),
+                    };
+                    BotButton {
+                        text: button.text,
+                        url,
+                        data: None,
+                        kind: kind.to_string(),
+                    }
+                })
+                .collect()
+        })
+        .filter(|row: &Vec<BotButton>| !row.is_empty())
+        .collect();
+    if rows.is_empty() {
+        None
+    } else {
+        Some(rows)
+    }
+}
+
+fn gift_info(message: &Message) -> Option<GiftInfo> {
+    let action = message.action()?;
+    match action {
+        tl::enums::MessageAction::StarGift(value) => {
+            let gift = &value.gift;
+            Some(GiftInfo {
+                title: gift
+                    .title
+                    .clone()
+                    .unwrap_or_else(|| "Подарок Telegram".to_string()),
+                subtitle: Some(if value.upgraded {
+                    "улучшен до уникального".to_string()
+                } else {
+                    format!("{} звёзд", gift.stars)
+                }),
+                stars: Some(gift.stars),
+                unique: false,
+                upgraded: value.upgraded,
+                limited: gift.limited,
+                number: value.gift_num,
+                has_sticker: true,
+            })
+        }
+        tl::enums::MessageAction::StarGiftUnique(value) => {
+            let gift = &value.gift;
+            Some(GiftInfo {
+                title: gift
+                    .title
+                    .clone()
+                    .unwrap_or_else(|| "Уникальный подарок".to_string()),
+                subtitle: Some("NFT-подарок".to_string()),
+                stars: Some(gift.stars),
+                unique: true,
+                upgraded: true,
+                limited: gift.limited,
+                number: None,
+                has_sticker: true,
+            })
+        }
+        tl::enums::MessageAction::GiftStars(value) => Some(GiftInfo {
+            title: "Звёзды Telegram".to_string(),
+            subtitle: Some(format!("{} звёзд", value.stars)),
+            stars: Some(value.stars),
+            ..Default::default()
+        }),
+        tl::enums::MessageAction::GiftPremium(value) => Some(GiftInfo {
+            title: "Telegram Premium".to_string(),
+            subtitle: Some(format!("{} дней подписки", value.days)),
+            ..Default::default()
+        }),
+        _ => None,
+    }
 }
 
 fn preview_of(message: Option<&Message>) -> String {
@@ -1522,6 +1665,8 @@ fn message_to_item(message: &Message) -> MessageItem {
         media: media.clone(),
         service: message.action().is_some() && text.is_empty() && media.is_none(),
         buttons: reply_buttons(message),
+        keyboard: reply_keyboard(message),
+        gift: gift_info(message),
     }
 }
 
