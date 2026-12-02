@@ -817,6 +817,30 @@ pub async fn media_url(
     Ok(Some(path.to_string_lossy().to_string()))
 }
 
+struct GiftDocument(tl::types::Document);
+
+impl grammers_client::media::Downloadable for GiftDocument {
+    fn to_raw_input_location(&self) -> Option<tl::enums::InputFileLocation> {
+        Some(
+            tl::types::InputDocumentFileLocation {
+                id: self.0.id,
+                access_hash: self.0.access_hash,
+                file_reference: self.0.file_reference.clone(),
+                thumb_size: String::new(),
+            }
+            .into(),
+        )
+    }
+
+    fn size(&self) -> Option<usize> {
+        Some(self.0.size as usize)
+    }
+
+    fn dc_id(&self) -> Option<i32> {
+        Some(self.0.dc_id)
+    }
+}
+
 #[tauri::command]
 pub async fn gift_media(
     app: AppHandle,
@@ -863,7 +887,11 @@ pub async fn gift_media(
         if path.exists() {
             let _ = std::fs::remove_file(&path);
         }
-        if client.download_media(&document, &path).await.is_err() {
+        if client
+            .download_media(&GiftDocument(document), &path)
+            .await
+            .is_err()
+        {
             let _ = std::fs::remove_file(&path);
             return Ok(None);
         }
