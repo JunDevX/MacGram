@@ -35,52 +35,169 @@ fn find_proxy_link<I: IntoIterator<Item = String>>(args: I) -> Option<String> {
 
 #[cfg(windows)]
 fn register_url_scheme() {
+    use std::os::windows::process::CommandExt;
     use std::process::Command;
-    let Ok(exe) = std::env::current_exe() else {
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+    fn reg(args: &[&str]) {
+        let _ = Command::new("reg")
+            .args(args)
+            .creation_flags(CREATE_NO_WINDOW)
+            .status();
+    }
+
+    let Ok(exe_path) = std::env::current_exe() else {
         return;
     };
-    let exe = exe.display().to_string();
-    let _ = Command::new("reg")
-        .args([
-            "add",
-            r"HKCU\Software\Classes\tg",
-            "/ve",
-            "/d",
-            "URL:Telegram Link",
-            "/f",
-        ])
-        .status();
-    let _ = Command::new("reg")
-        .args([
-            "add",
-            r"HKCU\Software\Classes\tg",
-            "/v",
-            "URL Protocol",
-            "/d",
-            "",
-            "/f",
-        ])
-        .status();
-    let _ = Command::new("reg")
-        .args([
-            "add",
-            r"HKCU\Software\Classes\tg\DefaultIcon",
-            "/ve",
-            "/d",
-            &format!("{exe},0"),
-            "/f",
-        ])
-        .status();
-    let _ = Command::new("reg")
-        .args([
-            "add",
-            r"HKCU\Software\Classes\tg\shell\open\command",
-            "/ve",
-            "/d",
-            &format!("\"{exe}\" \"%1\""),
-            "/f",
-        ])
-        .status();
+    let exe = exe_path.display().to_string();
+    let icon = format!("{exe},0");
+    let open = format!("\"{exe}\" \"%1\"");
+
+    // обработчик протокола tg://
+    reg(&[
+        "add",
+        r"HKCU\Software\Classes\tg",
+        "/ve",
+        "/d",
+        "URL:Telegram Link",
+        "/f",
+    ]);
+    reg(&[
+        "add",
+        r"HKCU\Software\Classes\tg",
+        "/v",
+        "URL Protocol",
+        "/d",
+        "",
+        "/f",
+    ]);
+    reg(&[
+        "add",
+        r"HKCU\Software\Classes\tg\DefaultIcon",
+        "/ve",
+        "/d",
+        &icon,
+        "/f",
+    ]);
+    reg(&[
+        "add",
+        r"HKCU\Software\Classes\tg\shell\open\command",
+        "/ve",
+        "/d",
+        &open,
+        "/f",
+    ]);
+
+    // именованный ProgId, чтобы приложение показывалось в «Открыть с помощью»
+    reg(&[
+        "add",
+        r"HKCU\Software\Classes\MacGram.tg",
+        "/ve",
+        "/d",
+        "URL:Telegram Link",
+        "/f",
+    ]);
+    reg(&[
+        "add",
+        r"HKCU\Software\Classes\MacGram.tg",
+        "/v",
+        "URL Protocol",
+        "/d",
+        "",
+        "/f",
+    ]);
+    reg(&[
+        "add",
+        r"HKCU\Software\Classes\MacGram.tg\DefaultIcon",
+        "/ve",
+        "/d",
+        &icon,
+        "/f",
+    ]);
+    reg(&[
+        "add",
+        r"HKCU\Software\Classes\MacGram.tg\shell\open\command",
+        "/ve",
+        "/d",
+        &open,
+        "/f",
+    ]);
+
+    // запись приложения для списка «Открыть с помощью»
+    reg(&[
+        "add",
+        r"HKCU\Software\Classes\Applications\macgram.exe",
+        "/v",
+        "FriendlyAppName",
+        "/d",
+        "MacGram",
+        "/f",
+    ]);
+    reg(&[
+        "add",
+        r"HKCU\Software\Classes\Applications\macgram.exe\shell\open\command",
+        "/ve",
+        "/d",
+        &open,
+        "/f",
+    ]);
+    reg(&[
+        "add",
+        r"HKCU\Software\Classes\tg\OpenWithProgids",
+        "/v",
+        "MacGram.tg",
+        "/t",
+        "REG_NONE",
+        "/f",
+    ]);
+    reg(&[
+        "add",
+        r"HKCU\Software\Classes\tg\OpenWithProgids",
+        "/v",
+        "Applications\\macgram.exe",
+        "/t",
+        "REG_NONE",
+        "/f",
+    ]);
+
+    // Capabilities: приложение видно в «Приложениях по умолчанию»
+    reg(&[
+        "add",
+        r"HKCU\Software\MacGram\Capabilities",
+        "/v",
+        "ApplicationName",
+        "/d",
+        "MacGram",
+        "/f",
+    ]);
+    reg(&[
+        "add",
+        r"HKCU\Software\MacGram\Capabilities",
+        "/v",
+        "ApplicationIcon",
+        "/d",
+        &icon,
+        "/f",
+    ]);
+    reg(&[
+        "add",
+        r"HKCU\Software\MacGram\Capabilities\URLAssociations",
+        "/v",
+        "tg",
+        "/d",
+        "MacGram.tg",
+        "/f",
+    ]);
+    reg(&[
+        "add",
+        r"HKCU\Software\RegisteredApplications",
+        "/v",
+        "MacGram",
+        "/d",
+        r"Software\MacGram\Capabilities",
+        "/f",
+    ]);
 }
 
 #[cfg(not(windows))]
@@ -88,10 +205,7 @@ fn register_url_scheme() {}
 
 #[tauri::command]
 async fn take_proxy_link(state: State<'_, TgState>) -> Result<Option<String>, String> {
-    let mut slot = state
-        .pending_proxy
-        .lock()
-        .map_err(|err| err.to_string())?;
+    let mut slot = state.pending_proxy.lock().map_err(|err| err.to_string())?;
     Ok(slot.take())
 }
 
