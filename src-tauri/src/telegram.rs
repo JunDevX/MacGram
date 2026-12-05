@@ -1772,12 +1772,12 @@ fn rarity_label(rarity: &tl::enums::StarGiftAttributeRarity) -> String {
 
 fn gift_background(gift: &tl::types::StarGift) -> (Option<i64>, Option<i64>, Option<i64>) {
     match &gift.background {
-        Some(background) => (
+        Some(tl::enums::StarGiftBackground::Background(background)) => (
             Some(background.center_color as i64),
             Some(background.edge_color as i64),
             Some(background.text_color as i64),
         ),
-        None => (None, None, None),
+        _ => (None, None, None),
     }
 }
 
@@ -2334,10 +2334,10 @@ pub async fn archive_chat(
     let client = ensure_connected(&app, &state).await?;
     let peer_ref = peer_ref_for(&state, &peer_id).await?;
     let request = tl::functions::folders::EditPeerFolders {
-        folder_peers: vec![tl::types::InputFolderPeer {
+        folder_peers: vec![tl::enums::InputFolderPeer::Peer(tl::types::InputFolderPeer {
             peer: peer_ref.into(),
             folder_id: if archived { 1 } else { 0 },
-        }],
+        })],
     };
     client
         .invoke(&request)
@@ -2373,6 +2373,9 @@ pub async fn stories_feed(
     let mut result = Vec::new();
 
     for entry in all.peer_stories {
+        let tl::enums::stories::PeerStories::Stories(entry) = entry else {
+            continue;
+        };
         let peer_id = raw_peer_bare_id(&entry.peer);
         let stories: Vec<&tl::types::StoryItem> = entry
             .stories
@@ -2431,7 +2434,6 @@ pub async fn stories_list(
 
     let mut entries: Vec<StoryEntry> = value
         .stories
-        .stories
         .iter()
         .filter_map(story_entry)
         .collect();
@@ -2458,7 +2460,7 @@ pub async fn story_media(
     let tl::enums::stories::PeerStories::Stories(value) = response else {
         return Ok(None);
     };
-    let Some(story) = value.stories.stories.iter().find_map(|item| match item {
+    let Some(story) = value.stories.iter().find_map(|item| match item {
         tl::enums::StoryItem::Item(story) if story.id == story_id => Some(story),
         _ => None,
     }) else {
