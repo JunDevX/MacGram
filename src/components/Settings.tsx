@@ -31,7 +31,7 @@ type Page =
   | 'storage'
   | 'devices'
   | 'language'
-  | 'advanced'
+  | 'proxy'
   | 'hotkeys'
   | 'about';
 
@@ -46,7 +46,7 @@ const PAGE_DEPTH: Record<Page, number> = {
   storage: 1,
   devices: 1,
   language: 1,
-  advanced: 1,
+  proxy: 1,
   hotkeys: 1,
   about: 1,
 };
@@ -767,10 +767,10 @@ export function Settings({
     );
   }
 
-  if (page === 'advanced') {
+  if (page === 'proxy') {
     return (
       <PageFrame page={page} dir={dir}>
-        <BackHeader title="Продвинутые" onClose={() => go('root')} />
+        <BackHeader title="Прокси" onClose={() => go('root')} />
         <div className="settings-scroll">
           <div className="settings-section">
             <h3>Сеть</h3>
@@ -930,7 +930,12 @@ export function Settings({
 
         <div className="settings-card list">
           <Row icon="lock" label="Безопасность" onClick={() => go('security')} />
-          <Row icon="key" label="Продвинутые" onClick={() => go('advanced')} />
+          <Row
+            icon="globe"
+            label="Прокси"
+            value={settings.proxy ? `${settings.proxy.type === 'mtproxy' ? 'MTProxy' : 'SOCKS5'} · ${settings.proxy.host}` : 'выключен'}
+            onClick={() => go('proxy')}
+          />
           <Row icon="key" label="Горячие клавиши" onClick={() => go('hotkeys')} />
           <Row icon="info" label="О MacGram" value={APP_BUILD} onClick={() => go('about')} />
         </div>
