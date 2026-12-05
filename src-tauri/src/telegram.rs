@@ -765,12 +765,12 @@ pub async fn forward_message(
     let client = ensure_connected(&app, &state).await?;
     let source = peer_ref_for(&state, &peer_id).await?;
     let target = peer_ref_for(&state, &target_id).await?;
-    let mut messages = client
+    let messages = client
         .forward_messages(target, &[message_id], source)
         .await
         .map_err(|err| friendly(err.to_string()))?;
     messages
-        .drain(..)
+        .into_iter()
         .flatten()
         .next()
         .map(|message| message_to_item(&message))
@@ -804,7 +804,7 @@ pub async fn send_typing(
     let request = tl::functions::messages::SetTyping {
         peer: peer_ref.into(),
         top_msg_id: None,
-        action: tl::enums::SendMessageAction::Typing(tl::types::SendMessageTypingAction),
+        action: tl::enums::SendMessageAction::SendMessageTypingAction,
     };
     client
         .invoke(&request)
@@ -1760,10 +1760,10 @@ fn reply_keyboard(message: &Message) -> Option<Vec<Vec<BotButton>>> {
 
 fn rarity_label(rarity: &tl::enums::StarGiftAttributeRarity) -> String {
     match rarity {
-        tl::enums::StarGiftAttributeRarity::Uncommon(_) => "необычный".to_string(),
-        tl::enums::StarGiftAttributeRarity::Rare(_) => "редкий".to_string(),
-        tl::enums::StarGiftAttributeRarity::Epic(_) => "эпический".to_string(),
-        tl::enums::StarGiftAttributeRarity::Legendary(_) => "легендарный".to_string(),
+        tl::enums::StarGiftAttributeRarity::Uncommon => "необычный".to_string(),
+        tl::enums::StarGiftAttributeRarity::Rare => "редкий".to_string(),
+        tl::enums::StarGiftAttributeRarity::Epic => "эпический".to_string(),
+        tl::enums::StarGiftAttributeRarity::Legendary => "легендарный".to_string(),
         tl::enums::StarGiftAttributeRarity::Rarity(value) => {
             format!("{:.1}%", value.permille as f64 / 10.0)
         }
@@ -2281,24 +2281,25 @@ pub async fn list_archived(
         });
         let preview = last
             .map(|raw| {
-                raw.message
-                    .clone()
-                    .filter(|text| !text.trim().is_empty())
-                    .unwrap_or_else(|| {
-                        if raw.media.is_some() {
-                            "Медиа".to_string()
-                        } else {
-                            String::new()
-                        }
-                    })
+                let text = raw.message.clone();
+                if text.trim().is_empty() {
+                    if raw.media.is_some() {
+                        "Медиа".to_string()
+                    } else {
+                        String::new()
+                    }
+                } else {
+                    text
+                }
             })
             .unwrap_or_default();
         let date = last.map(|raw| raw.date as i64).unwrap_or(0);
-        let muted = value
-            .notify_settings
-            .mute_until
-            .map(|until| until == i32::MAX || until as i64 > now)
-            .unwrap_or(false);
+        let muted = match &value.notify_settings {
+            tl::enums::PeerNotifySettings::Settings(settings) => settings
+                .mute_until
+                .map(|until| until == i32::MAX || until as i64 > now)
+                .unwrap_or(false),
+        };
 
         items.push(ChatItem {
             id: bare_id.to_string(),
@@ -2448,17 +2449,16 @@ pub async fn story_media(
     let client = ensure_connected(&app, &state).await?;
     let peer_ref = peer_ref_for(&state, &peer_id).await?;
     let response = client
-        .invoke(&tl::functions::stories::GetStoriesByID {
+        .invoke(&tl::functions::stories::GetPeerStories {
             peer: peer_ref.into(),
-            id: vec![story_id],
         })
         .await
         .map_err(|err| friendly(err.to_string()))?;
 
-    let tl::enums::stories::Stories::Stories(value) = response else {
+    let tl::enums::stories::PeerStories::Stories(value) = response else {
         return Ok(None);
     };
-    let Some(story) = value.stories.iter().find_map(|item| match item {
+    let Some(story) = value.stories.stories.iter().find_map(|item| match item {
         tl::enums::StoryItem::Item(story) if story.id == story_id => Some(story),
         _ => None,
     }) else {
