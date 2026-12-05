@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MacGram · Сообщество и контрибуции</title>
+<meta name="description" content="MacGram — открытый Telegram-клиент для рабочего стола на Rust и Tauri. Наша команда ждёт ваших PR: помогите проекту расти — код, ревью, идеи, переводы, тесты.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0E1116;
+    --bg-2:#0A0D12;
+    --surface:#161B23;
+    --surface-2:#1C222C;
+    --line:rgba(155,166,179,.14);
+    --ink:#E9EDF2;
+    --ink-strong:#FFFFFF;
+    --muted:#9BA6B3;
+    --signal:#5B9BFF;
+    --signal-soft:rgba(91,155,255,.14);
+    --copper:#D9A441;
+    --ok:#7BE0C3;
+    --radius-lg:26px;
+    --radius-md:16px;
+    --radius-pill:999px;
+    --pad:clamp(1.25rem, 4vw, 4rem);
+    --step-0:clamp(1rem,.95rem+.25vw,1.125rem);
+    --step-1:clamp(1.25rem,1.1rem+.7vw,1.6rem);
+    --step-2:clamp(1.6rem,1.3rem+1.4vw,2.4rem);
+    --step-3:clamp(2.3rem,1.6rem+3.2vw,4.2rem);
+    --step-4:clamp(3rem,1.8rem+6.5vw,7.2rem);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"Hanken Grotesk",system-ui,sans-serif;
+    font-size:var(--step-0);
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  ::selection{background:rgba(91,155,255,.3)}
+  a{color:inherit}
+  h1,h2,h3{font-family:"Bricolage Grotesque",sans-serif;letter-spacing:-.02em;line-height:1.02;text-wrap:balance}
+  p{max-width:68ch;text-wrap:pretty}
+  .wrap{max-width:1180px;margin:0 auto;padding-inline:var(--pad)}
+
+  /* backdrop glows */
+  .glow{position:fixed;border-radius:50%;filter:blur(120px);opacity:.5;pointer-events:none;z-index:0}
+  .glow--a{width:520px;height:520px;background:rgba(91,155,255,.18);top:-160px;right:-120px}
+  .glow--b{width:460px;height:460px;background:rgba(217,164,65,.10);bottom:-180px;left:-140px}
+  main{position:relative;z-index:1}
+
+  /* header */
+  header{position:sticky;top:0;z-index:50;backdrop-filter:blur(14px);background:rgba(14,17,22,.72);border-bottom:1px solid var(--line)}
+  .nav{display:flex;align-items:center;gap:1.5rem;padding-block:.9rem}
+  .brand{display:flex;align-items:center;gap:.6rem;font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:1.05rem;letter-spacing:-.01em;text-decoration:none}
+  .brand .dot{width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,#5B9BFF,#7BE0C3);box-shadow:0 0 12px rgba(91,155,255,.6)}
+  .nav-links{display:flex;gap:.25rem;margin-left:auto}
+  .nav-links a{text-decoration:none;color:var(--muted);padding:.45rem .75rem;border-radius:var(--radius-pill);font-weight:500;font-size:.95rem}
+  .nav-links a:hover{color:var(--ink);background:var(--surface)}
+  .gh-cta{display:inline-flex;align-items:center;gap:.5rem;background:var(--surface-2);border:1px solid var(--line);color:var(--ink-strong);text-decoration:none;padding:.5rem .95rem;border-radius:var(--radius-pill);font-weight:600;font-size:.92rem}
+  .gh-cta:hover{border-color:var(--signal);background:var(--signal-soft)}
+  .gh-cta svg{flex:none}
+
+  /* hero */
+  .hero{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(2rem,4vw,4rem);align-items:center;padding-block:clamp(3.5rem,8vw,6.5rem)}
+  .kicker{display:inline-flex;align-items:center;gap:.55rem;font-family:"IBM Plex Mono",monospace;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--signal);border:1px solid var(--line);background:var(--surface);padding:.4rem .8rem;border-radius:var(--radius-pill);margin-bottom:1.4rem}
+  .kicker .live{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(123,224,195,.7);animation:pulse 2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(123,224,195,.6)}70%{box-shadow:0 0 0 9px rgba(123,224,195,0)}100%{box-shadow:0 0 0 0 rgba(123,224,195,0)}}
+  h1{font-size:var(--step-4);font-weight:800}
+  h1 .accent{background:linear-gradient(120deg,#7BE0C3,#5B9BFF 60%,#D9A441);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);font-size:var(--step-1);margin-top:1.4rem;line-height:1.5}
+  .hero-actions{display:flex;flex-wrap:wrap;gap:.85rem;margin-top:2.2rem}
+  .btn{display:inline-flex;align-items:center;gap:.55rem;text-decoration:none;font-weight:600;font-size:1rem;padding:.8rem 1.35rem;border-radius:var(--radius-pill);transition:.18s}
+  .btn--primary{background:var(--signal);color:#08131f}
+  .btn--primary:hover{background:#74acff;transform:translateY(-1px)}
+  .btn--ghost{border:1px solid var(--line);color:var(--ink-strong)}
+  .btn--ghost:hover{border-color:var(--copper);color:var(--copper)}
+  .hero-meta{margin-top:1.6rem;font-family:"IBM Plex Mono",monospace;font-size:.82rem;color:var(--muted)}
+  .hero-meta b{color:var(--ink)}
+
+  /* terminal */
+  .term{background:linear-gradient(180deg,var(--surface),var(--bg-2));border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden;box-shadow:0 30px 70px -30px rgba(0,0,0,.75)}
+  .term-bar{display:flex;align-items:center;gap:.5rem;padding:.85rem 1.1rem;border-bottom:1px solid var(--line)}
+  .term-bar .c{width:11px;height:11px;border-radius:50%}
+  .c--r{background:#FF5F57}.c--y{background:#FEBC2E}.c--g{background:#28C840}
+  .term-title{margin-left:.5rem;font-family:"IBM Plex Mono",monospace;font-size:.78rem;color:var(--muted)}
+  .term-body{padding:1.3rem 1.4rem 1.6rem;font-family:"IBM Plex Mono",monospace;font-size:.86rem;line-height:1.85}
+  .term-body .prompt{color:var(--signal)}
+  .term-body .ok{color:var(--ok)}
+  .term-body .dim{color:var(--muted)}
+  .term-body .copper{color:var(--copper)}
+  .term-body .line{white-space:pre-wrap;word-break:break-word}
+  .cursor{display:inline-block;width:.6ch;height:1.1em;background:var(--signal);vertical-align:text-bottom;animation:blink 1.1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .term-fade{display:block;border-top:1px dashed var(--line);margin-top:.9rem;padding-top:.9rem}
+
+  /* stats strip */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden;margin-bottom:clamp(4rem,8vw,7rem)}
+  .stat{background:var(--bg-2);padding:1.6rem 1.4rem}
+  .stat .n{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:var(--step-2);color:var(--ink-strong)}
+  .stat .n em{font-style:normal;color:var(--signal)}
+  .stat .l{font-family:"IBM Plex Mono",monospace;font-size:.76rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-top:.3rem}
+
+  /* section head */
+  .sec{padding-block:clamp(3rem,6vw,5rem)}
+  .sec--lead{display:flex;align-items:flex-end;gap:2rem;justify-content:space-between;flex-wrap:wrap;margin-bottom:2.5rem}
+  .eyebrow{font-family:"IBM Plex Mono",monospace;font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--copper);margin-bottom:.7rem}
+  .sec h2{font-size:var(--step-3);font-weight:700}
+  .sec .lede{color:var(--muted);max-width:46ch;margin-top:1rem}
+
+  /* contribute ways — a rich list, not cards */
+  .ways{border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden}
+  .way{display:grid;grid-template-columns:140px 1fr auto;gap:1.5rem;align-items:start;padding:1.6rem 1.7rem;border-bottom:1px solid var(--line);background:linear-gradient(90deg,rgba(91,155,255,.03),transparent 40%);transition:.18s}
+  .way:last-child{border-bottom:none}
+  .way:hover{background:linear-gradient(90deg,rgba(91,155,255,.12),transparent 55%)}
+  .way .tag{font-family:"IBM Plex Mono",monospace;font-size:.82rem;color:var(--signal);padding-top:.15rem}
+  .way h3{font-size:var(--step-1);font-weight:700;margin-bottom:.4rem}
+  .way p{color:var(--muted);font-size:.97rem}
+  .way .go{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid var(--line);border-radius:50%;color:var(--muted);flex:none}
+  .way:hover .go{border-color:var(--signal);color:var(--signal)}
+  .way .go svg{width:18px;height:18px}
+
+  /* roadmap as table rows */
+  .map{display:flex;flex-direction:column;gap:.8rem}
+  .mrow{display:flex;align-items:center;gap:1.2rem;padding:1.1rem 1.2rem;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface);transition:.15s}
+  .mrow:hover{border-color:var(--copper)}
+  .mrow .cnum{font-family:"IBM Plex Mono",monospace;font-size:.85rem;color:var(--muted);width:2.4ch;flex:none}
+  .mrow .cstatus{margin-left:auto;font-family:"IBM Plex Mono",monospace;font-size:.72rem;letter-spacing:.05em;text-transform:uppercase;padding:.3rem .7rem;border-radius:var(--radius-pill);white-space:nowrap}
+  .s--open{color:var(--copper);background:rgba(217,164,65,.14)}
+  .s--wanted{color:var(--signal);background:var(--signal-soft)}
+  .mrow p{font-size:.98rem}
+
+  /* code invite band */
+  .invite{display:grid;grid-template-columns:1fr 1fr;gap:clamp(2rem,4vw,4rem);align-items:center;background:linear-gradient(180deg,var(--surface),var(--bg-2));border:1px solid var(--line);border-radius:var(--radius-lg);padding:clamp(1.8rem,4vw,3.5rem);overflow:hidden}
+  .invite h2{font-size:var(--step-3)}
+  .invite p{color:var(--muted);margin-top:1rem;font-size:1.02rem}
+  .invite .acts{margin-top:1.8rem;display:flex;gap:.85rem;flex-wrap:wrap}
+  .code{font-family:"IBM Plex Mono",monospace;font-size:.86rem;line-height:1.9;background:#0A0D12;border:1px solid var(--line);border-radius:var(--radius-md);padding:1.4rem 1.5rem;overflow:auto}
+  .code .k{color:var(--signal)}.code .s{color:var(--copper)}.code .c{color:var(--muted)}.code .g{color:var(--ok)}
+
+  /* principles small grid (not identical cards — mixed spans) */
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden}
+  .cell{background:var(--bg-2);padding:1.7rem}
+  .cell:first-child{grid-row:span 2}
+  .cell h4{font-family:"Bricolage Grotesque",sans-serif;font-weight:700;font-size:1.15rem;margin-bottom:.5rem}
+  .cell p{color:var(--muted);font-size:.94rem}
+  .cell .ic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--signal-soft);color:var(--signal);margin-bottom:1rem}
+  .cell .ic svg{width:20px;height:20px}
+
+  footer{border-top:1px solid var(--line);margin-top:clamp(3rem,6vw,5rem);padding-block:2.6rem;background:var(--bg-2)}
+  .foot{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between}
+  .foot .note{color:var(--muted);font-size:.88rem;max-width:52ch}
+  .foot .links{display:flex;gap:1.2rem;flex-wrap:wrap}
+  .foot .links a{color:var(--muted);text-decoration:none;font-size:.92rem}
+  .foot .links a:hover{color:var(--signal)}
+
+  @media (max-width:900px){
+    .hero{grid-template-columns:1fr;gap:2.5rem}
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .way{grid-template-columns:1fr;gap:.6rem}
+    .way .go{display:none}
+    .invite{grid-template-columns:1fr}
+    .grid{grid-template-columns:1fr 1fr}
+    .nav-links{display:none}
+  }
+  @media (max-width:560px){
+    .stats{grid-template-columns:1fr 1fr}
+    .grid{grid-template-columns:1fr}
+    .hero-actions .btn{flex:1;justify-content:center}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;scroll-behavior:auto!important}
+  }
+</style>
+</head>
+<body>
+<div class="glow glow--a"></div>
+<div class="glow glow--b"></div>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="/">
+      <span class="dot"></span>
+      MacGram
+    </a>
+    <nav class="nav-links">
+      <a href="#help">Как помочь</a>
+      <a href="#roadmap">Дорожная карта</a>
+      <a href="#principles">Принципы</a>
+    </nav>
+    <a class="gh-cta" href="https://github.com/JunDevX/MacGram" target="_blank" rel="noopener">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.37.5 0 5.87 0 12.5c0 5.3 3.44 9.8 8.21 11.39.6.11.82-.26.82-.58v-2c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5 1 .11-.78.42-1.3.76-1.6-2.7-.31-5.54-1.35-5.54-6a4.7 4.7 0 0 1 1.25-3.26 4.4 4.4 0 0 1 .12-3.21s1.02-.33 3.33 1.24a11.5 11.5 0 0 1 6.06 0c2.31-1.57 3.32-1.24 3.32-1.24a4.4 4.4 0 0 1 .12 3.21 4.7 4.7 0 0 1 1.25 3.26c0 4.68-2.84 5.71-5.55 6 .44.37.82 1.1.82 2.22v3.29c0 .32.22.7.83.58A12 12 0 0 0 24 12.5C24 5.87 18.63.5 12 .5z"/></svg>
+      GitHub
+    </a>
+  </div>
+</header>
+
+<main>
+  <!-- HERO -->
+  <section class="wrap hero">
+    <div>
+      <span class="kicker"><span class="live"></span> Open source · ожидаем PR</span>
+      <h1>Будем рады вашему <span class="accent">PULL REQUEST</span></h1>
+      <p class="sub">MacGram — открытый Telegram-клиент для рабочего стола в духе macOS. Ядро на Rust, интерфейс на React внутри Tauri. Наша команда ждёт ваших PR и принимает любую поддержку в сторону развития репозитория.</p>
+      <div class="hero-actions">
+        <a class="btn btn--primary" href="https://github.com/JunDevX/MacGram/pulls" target="_blank" rel="noopener">Открыть Pull Request</a>
+        <a class="btn btn--ghost" href="https://github.com/JunDevX/MacGram" target="_blank" rel="noopener">⭐ Поставить звезду</a>
+      </div>
+      <div class="hero-meta">build <b>NIGHTLY 0.0.7</b> · лицензия <b>GPL-3.0</b> · <b>64</b> коммита в main</div>
+    </div>
+
+    <div class="term" role="img" aria-label="Терминал с примерами команд контрибуции">
+      <div class="term-bar">
+        <span class="c c--r"></span><span class="c c--y"></span><span class="c c--g"></span>
+        <span class="term-title">macgram — contribution</span>
+      </div>
+      <div class="term-body">
+        <div class="line"><span class="prompt">$</span> <span class="dim">git clone</span> https://github.com/JunDevX/MacGram</div>
+        <div class="line"><span class="prompt">$</span> <span class="dim">cd</span> MacGram && npm install</div>
+        <div class="line"><span class="prompt">$</span> <span class="dim">git checkout -b</span> <span class="copper">feature/your-idea</span></div>
+        <div class="line"><span class="ok"># код, ревью, тесты…</span></div>
+        <div class="line"><span class="prompt">$</span> <span class="dim">git push origin</span> <span class="copper">feature/your-idea</span></div>
+        <div class="line"><span class="prompt">$</span> <span class="dim">gh pr create --title</span> <span class="s">"…"</span><span class="cursor"></span></div>
+        <span class="term-fade ok dim">→ PR принят. Спасибо, что помогаете развитию MacGram 🖤</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATS -->
+  <section class="wrap">
+    <div class="stats">
+      <div class="stat"><div class="n">9<em>★</em></div><div class="l">звёзд на GitHub</div></div>
+      <div class="stat"><div class="n">3</div><div class="l">платформы сборки</div></div>
+      <div class="stat"><div class="n">64</div><div class="l">коммита в main</div></div>
+      <div class="stat"><div class="n">GPL<em>-3</em></div><div class="l">открытая лицензия</div></div>
+    </div>
+  </section>
+
+  <!-- HOW TO HELP -->
+  <section id="help" class="sec">
+    <div class="wrap">
+      <div class="sec--lead">
+        <div>
+          <div class="eyebrow">Чем помочь</div>
+          <h2>Любая поддержка идёт в дело</h2>
+        </div>
+        <p class="lede">Не обязательно писать код: ревью, баг-репорты, переводы, идеи по интерфейсу и тесты — всё это двигает репозиторий вперёд.</p>
+      </div>
+
+      <div class="ways">
+        <a class="way" href="https://github.com/JunDevX/MacGram/pulls" target="_blank" rel="noopener">
+          <span class="tag">01 · Код</span>
+          <div><h3>Открывайте pull request</h3><p>Исправляйте баги, закрывайте пункты дорожной карты, добавляйте фичи. Опишите в PR, что меняете и зачем — ревью у нас дружелюбное.</p></div>
+          <span class="go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        </a>
+        <a class="way" href="https://github.com/JunDevX/MacGram/issues" target="_blank" rel="noopener">
+          <span class="tag">02 · Обратная связь</span>
+          <div><h3>Сообщайте о багах и идеях</h3><p>Опишите шаги воспроизведения, версию и ОС. Даже короткий issue помогает сфокусировать развитие на реальных проблемах пользователей.</p></div>
+          <span class="go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        </a>
+        <a class="way" href="https://github.com/JunDevX/MacGram/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">
+          <span class="tag">03 · Гайд</span>
+          <div><h3>Читайте CONTRIBUTING.md</h3><p>Там — как поднять проект локально, собрать на своей ОС и что нужно, чтобы PR прошёл code review быстро и без лишних правок.</p></div>
+          <span class="go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        </a>
+        <a class="way" href="https://github.com/JunDevX/MacGram" target="_blank" rel="noopener">
+          <span class="tag">04 · Рост</span>
+          <div><h3>Звезда, форк, распространение</h3><p>Поставьте ⭐, зафоркайте и расскажите о MacGram. Число звёзд и охват — один из главных сигналов, что проект стоит развивать дальше.</p></div>
+          <span class="go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ROADMAP -->
+  <section id="roadmap" class="sec" style="padding-top:0">
+    <div class="wrap">
+      <div class="sec--lead">
+        <div>
+          <div class="eyebrow">Дорожная карта</div>
+          <h2>Где ждём рук больше всего</h2>
+        </div>
+        <p class="lede">Пункты ниже размечены, где помощь — открытая задача, а где — область, в которой мы особенно хотим видеть PR.</p>
+      </div>
+
+      <div class="map">
+        <div class="mrow"><span class="cnum">1</span><p>Встроенный плеер для видео и голосовых</p><span class="cstatus s--wanted">Ждём PR</span></div>
+        <div class="mrow"><span class="cnum">2</span><p>Ответы, пересылка и реакции на сообщения</p><span class="cstatus s--open">Открыто</span></div>
+        <div class="mrow"><span class="cnum">3</span><p>Drag & drop файлов в чат</p><span class="cstatus s--wanted">Ждём PR</span></div>
+        <div class="mrow"><span class="cnum">4</span><p>Бесконечная прокрутка истории и глобальный поиск</p><span class="cstatus s--open">Открыто</span></div>
+        <div class="mrow"><span class="cnum">5</span><p>Подпись сборок (снятие предупреждений SmartScreen и Gatekeeper)</p><span class="cstatus s--open">Открыто</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CODE INVITE -->
+  <section class="sec" style="padding-top:0">
+    <div class="wrap">
+      <div class="invite">
+        <div>
+          <div class="eyebrow">Стек проекта</div>
+          <h2>Знакомый стек — быстрый старт</h2>
+          <p>Если вы пишете на Rust или TypeScript, первые шаги займут минуты. Данные и Telegram-логика — на Rust через grammers (чистый MTProto), интерфейс — React 18 + Vite 6.</p>
+          <div class="acts">
+            <a class="btn btn--primary" href="https://github.com/JunDevX/MacGram" target="_blank" rel="noopener">Fork репозитория</a>
+            <a class="btn btn--ghost" href="https://github.com/JunDevX/MacGram/issues" target="_blank" rel="noopener">Смотреть issues</a>
+          </div>
+        </div>
+        <div class="code" role="img" aria-label="Пример вызова типизированной команды из интерфейса">
+          <span class="c">// интерфейс → типизированная команда → Rust → Telegram</span><br>
+          <span class="k">invoke</span>(<span class="s">"send_message"</span>, { chat, text })<br><br>
+          <span class="c">// src-tauri/src/telegram.rs · авторизация и диалоги</span><br>
+          <span class="k">let</span> session = <span class="k">Session</span>::<span class="g">new</span>();<br>
+          <span class="k">let</span> client = <span class="k">Client</span>::<span class="g">new</span>(session);<br>
+          <span class="k">let</span> dialogs = client.<span class="g">dialogs</span>().<span class="g">await</span>?;
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PRINCIPLES -->
+  <section id="principles" class="sec" style="padding-top:0">
+    <div class="wrap">
+      <div class="sec--lead">
+        <div>
+          <div class="eyebrow">На чём стоим</div>
+          <h2>Почему с нами приятно контрибьютить</h2>
+        </div>
+      </div>
+      <div class="grid">
+        <div class="cell">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
+          <h4>Дружелюбное ревью</h4>
+          <p>PR не «заминаем»: задаём вопросы по существу, подсказываем, как довести решение до merge. Новые контрибьюторы — отдельная ценность.</p>
+        </div>
+        <div class="cell">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z"/></svg></div>
+          <h4>Безопасность в приоритете</h4>
+          <p>Интерфейс общается с Rust только через типизированные команды, у webview нет доступа к файловой системе, ссылки — только https:// и tg://.</p>
+        </div>
+        <div class="cell">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg></div>
+          <h4>Все ОС из коробки</h4>
+          <p>Сборки Windows, macOS и Linux выполняются на GitHub Actions. Ваш PR проверяется автотестами и тайпчеком до того, как попадёт в ревью.</p>
+        </div>
+        <div class="cell">
+          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg></div>
+          <h4>Прозрачная дорожная карта</h4>
+          <p>Открытый список задач в README: любой пункт можно взять себе, без «внутреннего» планирования и сюрпризов.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="wrap foot">
+      <div class="note">MacGram · open source. Проект не связан с Telegram Messenger LLP. «Telegram» — товарный знак его правообладателя. Лицензия GPL-3.0.</div>
+      <div class="links">
+        <a href="https://macgram.zaplcorp.ru/" target="_blank" rel="noopener">Официальный сайт</a>
+        <a href="https://github.com/JunDevX/MacGram" target="_blank" rel="noopener">Репозиторий</a>
+        <a href="https://github.com/JunDevX/MacGram/pulls" target="_blank" rel="noopener">Pull requests</a>
+      </div>
+    </div>
+  </footer>
+</main>
+</body>
+</html>
