@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Prefs, Profile, ProxyConfig, Settings as SettingsModel, ThemeMode } from '../types';
 import { APP_BUILD, DEV_CHAT_URL, REPO_URL, SITE_URL } from '../constants';
 import { api } from '../api';
@@ -144,6 +144,15 @@ export function Settings({
   const [proxyLink, setProxyLink] = useState('');
   const [themeLink, setThemeLink] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const open = () => {
+      setDir('forward');
+      setPage('proxy');
+    };
+    window.addEventListener('macgram:open-proxy', open);
+    return () => window.removeEventListener('macgram:open-proxy', open);
+  }, []);
 
   const go = (next: Page) => {
     setDir(PAGE_DEPTH[next] >= PAGE_DEPTH[page] && next !== 'root' ? 'forward' : 'back');

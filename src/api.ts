@@ -24,6 +24,9 @@ export const api = {
     info: () => invoke<AppInfo>('app_info'),
     openExternal: (url: string) => invoke<boolean>('open_url', { url }),
     openMiniApp: (url: string, title?: string) => invoke<boolean>('open_miniapp', { url, title }),
+    takeProxyLink: () => invoke<string | null>('take_proxy_link'),
+    onProxyLink: (handler: (url: string) => void) =>
+      listen<string>('proxy-link', (event) => handler(event.payload)),
   },
   win: {
     minimize: () => invoke<void>('window_minimize'),

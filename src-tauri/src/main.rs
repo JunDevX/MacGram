@@ -10,7 +10,7 @@ mod updater;
 use models::*;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, State, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 use telegram::TgState;
 
 fn proxy_key(proxy: Option<&ProxyConfig>) -> String {
@@ -26,6 +26,73 @@ fn proxy_key(proxy: Option<&ProxyConfig>) -> String {
             )
         })
         .unwrap_or_default()
+}
+
+fn find_proxy_link<I: IntoIterator<Item = String>>(args: I) -> Option<String> {
+    args.into_iter()
+        .find(|arg| arg.starts_with("tg://proxy?") || arg.starts_with("https://t.me/proxy?"))
+}
+
+#[cfg(windows)]
+fn register_url_scheme() {
+    use std::process::Command;
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let exe = exe.display().to_string();
+    let _ = Command::new("reg")
+        .args([
+            "add",
+            r"HKCU\Software\Classes\tg",
+            "/ve",
+            "/d",
+            "URL:Telegram Link",
+            "/f",
+        ])
+        .status();
+    let _ = Command::new("reg")
+        .args([
+            "add",
+            r"HKCU\Software\Classes\tg",
+            "/v",
+            "URL Protocol",
+            "/d",
+            "",
+            "/f",
+        ])
+        .status();
+    let _ = Command::new("reg")
+        .args([
+            "add",
+            r"HKCU\Software\Classes\tg\DefaultIcon",
+            "/ve",
+            "/d",
+            &format!("{exe},0"),
+            "/f",
+        ])
+        .status();
+    let _ = Command::new("reg")
+        .args([
+            "add",
+            r"HKCU\Software\Classes\tg\shell\open\command",
+            "/ve",
+            "/d",
+            &format!("\"{exe}\" \"%1\""),
+            "/f",
+        ])
+        .status();
+}
+
+#[cfg(not(windows))]
+fn register_url_scheme() {}
+
+#[tauri::command]
+async fn take_proxy_link(state: State<'_, TgState>) -> Result<Option<String>, String> {
+    let mut slot = state
+        .pending_proxy
+        .lock()
+        .map_err(|err| err.to_string())?;
+    Ok(slot.take())
 }
 
 #[tauri::command]
@@ -116,12 +183,35 @@ async fn save_settings(
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            if let Some(link) = find_proxy_link(argv) {
+                if let Some(state) = app.try_state::<TgState>() {
+                    if let Ok(mut slot) = state.pending_proxy.lock() {
+                        *slot = Some(link.clone());
+                    }
+                }
+                let _ = app.emit("proxy-link", link);
+            }
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
+            register_url_scheme();
             let handle = app.handle();
             let settings = store::load_settings(handle);
             app.manage(TgState::new(settings));
+            if let Some(link) = find_proxy_link(std::env::args().skip(1)) {
+                if let Some(state) = app.try_state::<TgState>() {
+                    if let Ok(mut slot) = state.pending_proxy.lock() {
+                        *slot = Some(link);
+                    }
+                }
+            }
 
             let show = MenuItem::with_id(app, "show", "Открыть MacGram", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Выход", true, None::<&str>)?;
@@ -176,6 +266,7 @@ fn main() {
             window_close,
             settings_get,
             save_settings,
+            take_proxy_link,
             telegram::auth_state,
             telegram::login,
             telegram::submit_code,

@@ -6,6 +6,7 @@ import type {
   MessageItem,
   PeerInfo,
   Profile,
+  ProxyConfig,
   Section,
   Settings as SettingsModel,
   StoryPeer,
@@ -26,10 +27,24 @@ import { QuickSettings } from './components/QuickSettings';
 import { ProfilePanel } from './components/ProfilePanel';
 import { ThemeStudio } from './components/ThemeStudio';
 import { clearAvatarCache } from './components/Avatar';
+import { Icon } from './components/Icons';
 import { PeerView } from './components/PeerView';
 import { StoryViewer } from './components/StoryViewer';
 
 const PAGE_SIZE = 40;
+
+function parseProxyLink(url: string): ProxyConfig | null {
+  const raw = url.trim().replace(/^https:\/\/t\.me\//, 'tg://');
+  if (!raw.startsWith('tg://proxy?')) return null;
+  const params = new URLSearchParams(raw.slice('tg://proxy?'.length));
+  const host = params.get('server')?.trim() ?? '';
+  const port = Number(params.get('port') ?? '');
+  const secret = (params.get('secret') ?? '').trim().replace(/^(dd|ee)/i, '');
+  if (!host || !Number.isFinite(port) || port < 1 || port > 65535 || !/^[0-9a-f]+$/i.test(secret)) {
+    return null;
+  }
+  return { type: 'mtproxy', host, port, secret };
+}
 
 type ChatCache = {
   items: MessageItem[];
@@ -60,6 +75,7 @@ function Splash() {
 export default function App() {
   const prefs = usePrefs();
   const [settings, setSettings] = useState<SettingsModel | null>(null);
+  const [proxyInvite, setProxyInvite] = useState<ProxyConfig | null>(null);
   const [auth, setAuth] = useState<AuthState>({ status: 'loading' });
   const [chats, setChats] = useState<ChatItem[]>([]);
   const [archived, setArchived] = useState<ChatItem[]>([]);
@@ -299,6 +315,33 @@ export default function App() {
       unsubs.forEach((unlisten) => unlisten());
     };
   }, [refreshChats, writeCache]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    api.app
+      .takeProxyLink()
+      .then((url) => {
+        if (disposed || !url) return;
+        const config = parseProxyLink(url);
+        if (config) setProxyInvite(config);
+      })
+      .catch(() => undefined);
+    api.app
+      .onProxyLink((url) => {
+        const config = parseProxyLink(url);
+        if (config) setProxyInvite(config);
+      })
+      .then((stop) => {
+        if (disposed) stop();
+        else unlisten = stop;
+      })
+      .catch(() => undefined);
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => {
     applyTheme(settings, prefs, systemDark);
@@ -569,6 +612,19 @@ export default function App() {
     await saveSettings({ telegramTheme: { name, colors } });
   };
 
+  const connectProxyInvite = async () => {
+    if (!proxyInvite) return;
+    const config = proxyInvite;
+    setProxyInvite(null);
+    await saveSettings({ proxy: config });
+    toast('Прокси подключён', 'success', 'MTProxy');
+  };
+
+  const declineProxyInvite = () => {
+    setProxyInvite(null);
+    toast('Прокси не подключён', 'info');
+  };
+
   const login = (phone: string, apiId: number, apiHash: string) => {
     setAuth((prev) => ({ ...prev, status: 'loading', error: undefined }));
     api.auth
@@ -713,6 +769,21 @@ export default function App() {
   const totalUnread = useMemo(() => chats.reduce((sum, chat) => sum + chat.unread, 0), [chats]);
   const profile: Profile | undefined = auth.profile;
   const online = auth.status === 'ready';
+  const proxyState: 'off' | 'on' | 'connecting' = settings?.proxy
+    ? network === 'online' && online
+      ? 'on'
+      : 'connecting'
+    : 'off';
+  const openProxySettings = () => {
+    setSection('settings');
+    window.dispatchEvent(new Event('macgram:open-proxy'));
+  };
+  const proxyTitle =
+    proxyState === 'on'
+      ? 'Прокси включён'
+      : proxyState === 'connecting'
+        ? 'Прокси подключается'
+        : 'Прокси отключён';
 
   if (!settings)
     return (
@@ -814,6 +885,15 @@ export default function App() {
                 profileName={profile?.name}
                 profileId={profile?.id}
               />
+              <button
+                className={`proxy-fab ${proxyState}`}
+                onClick={openProxySettings}
+                title={proxyTitle}
+                aria-label={proxyTitle}
+              >
+                {proxyState === 'connecting' ? <span className="proxy-fab-spinner" /> : <span className="proxy-fab-dot" />}
+                <Icon name={proxyState === 'off' ? 'ban' : 'globe'} size={14} />
+              </button>
             </aside>
 
             <ChatPane
@@ -907,6 +987,53 @@ export default function App() {
           onPrefs={(patch) => setPrefs(patch)}
           onClose={() => setQuickOpen(false)}
         />
+      )}
+
+      {proxyInvite && (
+        <div className="proxy-invite-backdrop" onClick={declineProxyInvite}>
+          <div
+            className="proxy-invite"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="proxy-invite-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <span className="proxy-invite-kicker">Ссылка tg://proxy</span>
+            <h2 id="proxy-invite-title">Подключить прокси?</h2>
+            <p className="proxy-invite-lead">
+              {proxyInvite.host}:{proxyInvite.port}
+            </p>
+            <dl className="proxy-invite-rows">
+              <div>
+                <dt>Тип</dt>
+                <dd>MTProxy</dd>
+              </div>
+              <div>
+                <dt>Сервер</dt>
+                <dd>{proxyInvite.host}</dd>
+              </div>
+              <div>
+                <dt>Порт</dt>
+                <dd>{proxyInvite.port}</dd>
+              </div>
+              <div>
+                <dt>Секрет</dt>
+                <dd>{proxyInvite.secret ? `${proxyInvite.secret.slice(0, 4)}…${proxyInvite.secret.slice(-4)}` : '—'}</dd>
+              </div>
+            </dl>
+            <p className="proxy-invite-note">
+              Трафик Telegram пойдёт через этот прокси. Отключить можно в настройках или кнопкой снизу слева.
+            </p>
+            <div className="proxy-invite-actions">
+              <button className="pill-btn soft" onClick={declineProxyInvite}>
+                Отказаться
+              </button>
+              <button className="pill-btn primary" onClick={connectProxyInvite}>
+                Подключить
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       <ToastHost />

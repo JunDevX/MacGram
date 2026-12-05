@@ -793,3 +793,188 @@
     transform: none;
   }
 }
+
+/* ---------- Прокси: индикатор и приглашение ---------- */
+.proxy-fab {
+  position: fixed;
+  left: 16px;
+  bottom: 86px;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(18, 21, 25, 0.72);
+  color: #e8edf2;
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  transition: transform 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+
+.proxy-fab:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.proxy-fab:focus-visible {
+  outline: 2px solid #47d18a;
+  outline-offset: 2px;
+}
+
+.proxy-fab-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8b96a3;
+}
+
+.proxy-fab.on .proxy-fab-dot {
+  background: #47d18a;
+  box-shadow: 0 0 0 3px rgba(71, 209, 138, 0.18);
+}
+
+.proxy-fab.connecting {
+  border-color: rgba(240, 178, 78, 0.35);
+}
+
+.proxy-fab-spinner {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(240, 178, 78, 0.28);
+  border-top-color: #f0b24e;
+  animation: proxy-spin 900ms linear infinite;
+}
+
+@keyframes proxy-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.proxy-invite-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(6, 8, 10, 0.6);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: proxy-fade 140ms ease-out;
+}
+
+.proxy-invite {
+  width: min(420px, 100%);
+  padding: 26px 26px 22px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #12161a;
+  color: #e9eef3;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+  animation: proxy-rise 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.proxy-invite-kicker {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8b96a3;
+}
+
+.proxy-invite h2 {
+  margin: 8px 0 2px;
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 650;
+}
+
+.proxy-invite-lead {
+  margin: 0 0 18px;
+  font-size: 14px;
+  color: #9aa6b2;
+  font-variant-numeric: tabular-nums;
+}
+
+.proxy-invite-rows {
+  display: grid;
+  gap: 1px;
+  margin: 0 0 16px;
+  padding: 4px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.proxy-invite-rows > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.proxy-invite-rows > div:last-child {
+  border-bottom: 0;
+}
+
+.proxy-invite-rows dt {
+  font-size: 13px;
+  color: #8b96a3;
+}
+
+.proxy-invite-rows dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  word-break: break-all;
+  text-align: right;
+}
+
+.proxy-invite-note {
+  margin: 0 0 20px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #8b96a3;
+}
+
+.proxy-invite-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.proxy-invite-actions .pill-btn {
+  min-height: 40px;
+}
+
+@keyframes proxy-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes proxy-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proxy-fab,
+  .proxy-invite,
+  .proxy-invite-backdrop {
+    animation: none;
+    transition: none;
+  }
+}

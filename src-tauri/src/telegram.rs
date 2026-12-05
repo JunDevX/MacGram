@@ -38,6 +38,7 @@ pub struct TgState {
     pub peers: Mutex<HashMap<i64, PeerRef>>,
     pub contacts: Mutex<HashMap<i64, Peer>>,
     pub connect_lock: Mutex<()>,
+    pub pending_proxy: std::sync::Mutex<Option<String>>,
 }
 
 impl TgState {
@@ -48,6 +49,7 @@ impl TgState {
             peers: Mutex::new(HashMap::new()),
             contacts: Mutex::new(HashMap::new()),
             connect_lock: Mutex::new(()),
+            pending_proxy: std::sync::Mutex::new(None),
         }
     }
 }
