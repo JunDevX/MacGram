@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ChatItem, FolderItem, Prefs, UpdateInfo } from '../types';
+import type { ChatItem, FolderItem, Prefs, StoryPeer, UpdateInfo } from '../types';
 import { formatListDate } from '../api';
 import { Avatar } from './Avatar';
 import { Icon } from './Icons';
@@ -12,6 +12,9 @@ type FolderKey = 'all' | number | SmartFolder;
 
 type Props = {
   chats: ChatItem[];
+  archived: ChatItem[];
+  archiveOpen: boolean;
+  archiveLoading: boolean;
   folders: FolderItem[];
   activeId: string | null;
   network: 'online' | 'syncing' | 'offline';
@@ -19,10 +22,14 @@ type Props = {
   updateProgress: number | null;
   downloading: boolean;
   prefs: Prefs;
+  stories: StoryPeer[];
   onSelect: (id: string) => void;
+  onStory: (peerId: string) => void;
   onSettings: () => void;
   onInstall: () => void;
   onDismissUpdate: () => void;
+  onArchiveToggle: (open: boolean) => void;
+  onArchiveChat: (id: string, archived: boolean) => void;
 };
 
 const SMART_FOLDERS: Array<{ key: SmartFolder; label: string; icon: string }> = [
@@ -122,6 +129,9 @@ function ChatRow({
 
 export function Sidebar({
   chats,
+  archived,
+  archiveOpen,
+  archiveLoading,
   folders,
   activeId,
   network,
@@ -129,15 +139,18 @@ export function Sidebar({
   updateProgress,
   downloading,
   prefs,
+  stories,
   onSelect,
+  onStory,
   onSettings,
   onInstall,
   onDismissUpdate,
+  onArchiveToggle,
+  onArchiveChat,
 }: Props) {
   const [query, setQuery] = useState('');
   const [folder, setFolder] = useState<FolderKey>('all');
   const [menu, setMenu] = useState<{ chat: ChatItem; x: number; y: number } | null>(null);
-  const [archiveOpen, setArchiveOpen] = useState(false);
   const [indicator, setIndicator] = useState<{ left: number; width: number; ready: boolean }>({
     left: 0,
     width: 0,
@@ -257,14 +270,7 @@ export function Sidebar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chats, query, folder, folders]);
 
-  const archived = useMemo(
-    () =>
-      filtered
-        .filter((chat) => chat.date > 0 && chat.date * 1000 < Date.now() - 1000 * 60 * 60 * 24 * 14 && chat.unread === 0)
-        .slice(-8),
-    [filtered],
-  );
-  const visible = archiveOpen ? filtered : filtered.filter((chat) => !archived.includes(chat));
+  const visible = archiveOpen ? archived : filtered;
   const activeFolder = typeof folder === 'number' ? folders.find((item) => item.id === folder) : null;
 
   const unavailable = (label: string) =>
@@ -306,6 +312,24 @@ export function Sidebar({
         </label>
       </header>
 
+      {prefs.showStories && stories.length > 0 && (
+        <div className="stories-rail" aria-label="Истории">
+          {stories.slice(0, 24).map((story) => (
+            <button
+              key={story.peerId}
+              className={`story-chip${story.unread ? ' unread' : ' seen'}`}
+              onClick={() => onStory(story.peerId)}
+              title={`${story.title} · ${story.count} ${story.count === 1 ? 'история' : 'историй'}`}
+            >
+              <span className="story-chip-ring">
+                <Avatar peerId={story.peerId} title={story.title} size={46} />
+              </span>
+              <span className="story-chip-name">{story.title}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="folder-tabs" role="tablist" aria-label="Папки чатов" ref={tabsRef}>
         {tabs.map((item) => {
           const unread = countFor(item.key);
@@ -316,7 +340,10 @@ export function Sidebar({
               role="tab"
               aria-selected={folder === item.key}
               className={`folder-tab${folder === item.key ? ' active' : ''}`}
-              onClick={() => setFolder(item.key)}
+              onClick={() => {
+                setFolder(item.key);
+                if (archiveOpen) onArchiveToggle(false);
+              }}
               title={item.label}
             >
               {item.emoji && <span className="folder-emoji">{item.emoji}</span>}
@@ -335,16 +362,25 @@ export function Sidebar({
 
       <div className="chat-list" ref={scroller} key={String(folder)}>
         {!archiveOpen && archived.length > 0 && (
-          <button className="archive-row" onClick={() => setArchiveOpen(true)}>
+          <button className="archive-row" onClick={() => onArchiveToggle(true)}>
+            <span className="archive-icon">
+              <Icon name="archive" size={15} />
+            </span>
             <span className="archive-text">Архив</span>
             <span className="archive-count">{archived.length}</span>
           </button>
         )}
         {archiveOpen && (
-          <button className="archive-row back" onClick={() => setArchiveOpen(false)}>
+          <button className="archive-row back" onClick={() => onArchiveToggle(false)}>
             <Icon name="chevronLeft" size={14} />
             <span className="archive-text">Все чаты</span>
           </button>
+        )}
+
+        {archiveOpen && archiveLoading && (
+          <div className="chat-empty">
+            <span className="spinner" /> Загружаем архив…
+          </div>
         )}
 
         {visible.map((chat) => (
@@ -360,19 +396,21 @@ export function Sidebar({
           />
         ))}
 
-        {!filtered.length && (
+        {!visible.length && !(archiveOpen && archiveLoading) && (
           <div className="chat-empty">
-            {query
-              ? 'Ничего не найдено'
-              : folder === 'unread'
-                ? 'Все чаты прочитаны'
-                : network === 'offline'
-                  ? 'Нет подключения к Telegram'
-                  : network === 'syncing'
-                    ? 'Обновляем список чатов…'
-                    : activeFolder
-                      ? `В папке «${activeFolder.title}» пока пусто`
-                      : 'Здесь пока нет чатов'}
+            {archiveOpen
+              ? 'В архиве пока пусто'
+              : query
+                ? 'Ничего не найдено'
+                : folder === 'unread'
+                  ? 'Все чаты прочитаны'
+                  : network === 'offline'
+                    ? 'Нет подключения к Telegram'
+                    : network === 'syncing'
+                      ? 'Обновляем список чатов…'
+                      : activeFolder
+                        ? `В папке «${activeFolder.title}» пока пусто`
+                        : 'Здесь пока нет чатов'}
           </div>
         )}
       </div>
@@ -385,6 +423,18 @@ export function Sidebar({
         >
           <button onClick={() => { onSelect(menu.chat.id); setMenu(null); }}>
             <Icon name="chat" size={16} /> Открыть
+          </button>
+          <button
+            onClick={() => {
+              const inArchive = archiveOpen || archived.some((chat) => chat.id === menu.chat.id);
+              onArchiveChat(menu.chat.id, !inArchive);
+              setMenu(null);
+            }}
+          >
+            <Icon name="archive" size={16} />{' '}
+            {archiveOpen || archived.some((chat) => chat.id === menu.chat.id)
+              ? 'Вернуть из архива'
+              : 'В архив'}
           </button>
           <button onClick={() => { unavailable(menu.chat.muted ? 'Включить уведомления' : 'Без звука'); setMenu(null); }}>
             <Icon name={menu.chat.muted ? 'bell' : 'bellOff'} size={16} />{' '}

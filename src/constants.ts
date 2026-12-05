@@ -1,4 +1,4 @@
-export const APP_BUILD = 'NIGHTLY 0.0.7';
+export const APP_BUILD = '0.0.8';
 export const REPO_URL = 'https://github.com/JunDevX/MacGram';
 export const DEV_CHAT_URL = 'https://t.me/zapl_programing';
 export const SITE_URL = 'https://macgram.zaplcorp.ru';

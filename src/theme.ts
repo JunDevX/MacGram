@@ -203,6 +203,8 @@ export function applyTheme(settings: Settings | null, prefs: Prefs, systemDark: 
   root.dataset.theme = resolved;
   root.dataset.accent = prefs.accent;
   root.dataset.avatar = prefs.avatarShape;
+  root.dataset.icons = prefs.iconShape ?? 'round';
+  root.dataset.glass = prefs.liquidGlass === false ? 'off' : 'on';
   root.style.setProperty('--avatar-radius', `${prefs.avatarRadius ?? 50}%`);
   root.style.setProperty('--msg-scale', String(prefs.messageScale));
   for (const variable of APPLIED) root.style.removeProperty(variable);

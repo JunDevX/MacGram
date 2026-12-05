@@ -10,7 +10,7 @@ use grammers_client::update::Update;
 use grammers_client::{Client, SignInError};
 use grammers_mtsender::{ConnectionParams, SenderPool, UpdatesConfiguration};
 use grammers_session::storages::SqliteSession;
-use grammers_session::types::{ChannelKind, PeerKind, PeerRef};
+use grammers_session::types::{ChannelKind, PeerAuth, PeerId, PeerKind, PeerRef};
 use grammers_tl_types as tl;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_notification::NotificationExt;
@@ -512,8 +512,8 @@ pub async fn list_chats(
         });
     }
 
-    *state.peers.lock().await = refs;
-    *state.contacts.lock().await = full;
+    state.peers.lock().await.extend(refs);
+    state.contacts.lock().await.extend(full);
 
     Ok(items)
 }
@@ -613,12 +613,60 @@ pub async fn list_messages(
     Ok(messages)
 }
 
+fn to_input_entity(entity: MessageEntityInput) -> Option<tl::enums::MessageEntity> {
+    if entity.length <= 0 || entity.offset < 0 {
+        return None;
+    }
+    let offset = entity.offset;
+    let length = entity.length;
+    Some(match entity.kind.as_str() {
+        "bold" => tl::enums::MessageEntity::Bold(tl::types::MessageEntityBold { offset, length }),
+        "italic" => tl::enums::MessageEntity::Italic(tl::types::MessageEntityItalic {
+            offset,
+            length,
+        }),
+        "underline" => tl::enums::MessageEntity::Underline(tl::types::MessageEntityUnderline {
+            offset,
+            length,
+        }),
+        "strike" => tl::enums::MessageEntity::Strike(tl::types::MessageEntityStrike {
+            offset,
+            length,
+        }),
+        "spoiler" => tl::enums::MessageEntity::Spoiler(tl::types::MessageEntitySpoiler {
+            offset,
+            length,
+        }),
+        "code" => tl::enums::MessageEntity::Code(tl::types::MessageEntityCode { offset, length }),
+        "pre" => tl::enums::MessageEntity::Pre(tl::types::MessageEntityPre {
+            offset,
+            length,
+            language: entity.language.unwrap_or_default(),
+        }),
+        "blockquote" => {
+            tl::enums::MessageEntity::Blockquote(tl::types::MessageEntityBlockquote {
+                collapsed: false,
+                offset,
+                length,
+            })
+        }
+        "textUrl" => tl::enums::MessageEntity::TextUrl(tl::types::MessageEntityTextUrl {
+            offset,
+            length,
+            url: entity.url.unwrap_or_default(),
+        }),
+        _ => return None,
+    })
+}
+
 #[tauri::command]
 pub async fn send_message(
     app: AppHandle,
     state: State<'_, TgState>,
     peer_id: String,
     text: String,
+    entities: Option<Vec<MessageEntityInput>>,
+    reply_to: Option<i32>,
 ) -> Result<MessageItem, String> {
     let client = ensure_connected(&app, &state).await?;
     let id: i64 = peer_id
@@ -630,19 +678,139 @@ pub async fn send_message(
     }
     .ok_or_else(|| "Чат не найден. Обновите список чатов.".to_string())?;
 
-    let trimmed = text.trim();
-    if trimmed.is_empty() {
+    if text.trim().is_empty() {
         return Err("Пустое сообщение".to_string());
     }
-    if trimmed.chars().count() > 4096 {
+    if text.chars().count() > 4096 {
         return Err("Сообщение длиннее 4096 символов".to_string());
     }
 
+    let mut input = InputMessage::new()
+        .text(text)
+        .reply_to(reply_to.filter(|value| *value > 0));
+    let entities: Vec<_> = entities
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(to_input_entity)
+        .collect();
+    if !entities.is_empty() {
+        input = input.fmt_entities(entities);
+    }
+
     let message = client
-        .send_message(peer_ref, trimmed)
+        .send_message(peer_ref, input)
         .await
         .map_err(|err| friendly(err.to_string()))?;
     Ok(message_to_item(&message))
+}
+
+#[tauri::command]
+pub async fn edit_message(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    peer_id: String,
+    message_id: i32,
+    text: String,
+    entities: Option<Vec<MessageEntityInput>>,
+) -> Result<MessageItem, String> {
+    let client = ensure_connected(&app, &state).await?;
+    let peer_ref = peer_ref_for(&state, &peer_id).await?;
+    if text.trim().is_empty() {
+        return Err("Пустое сообщение".to_string());
+    }
+
+    let mut input = InputMessage::new().text(text);
+    let entities: Vec<_> = entities
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(to_input_entity)
+        .collect();
+    if !entities.is_empty() {
+        input = input.fmt_entities(entities);
+    }
+
+    client
+        .edit_message(peer_ref, message_id, input)
+        .await
+        .map_err(|err| friendly(err.to_string()))?;
+
+    let message = fetch_message(&client, peer_ref, message_id).await?;
+    Ok(message_to_item(&message))
+}
+
+#[tauri::command]
+pub async fn delete_message(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    peer_id: String,
+    message_id: i32,
+) -> Result<(), String> {
+    let client = ensure_connected(&app, &state).await?;
+    let peer_ref = peer_ref_for(&state, &peer_id).await?;
+    client
+        .delete_messages(peer_ref, &[message_id])
+        .await
+        .map_err(|err| friendly(err.to_string()))?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn forward_message(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    peer_id: String,
+    target_id: String,
+    message_id: i32,
+) -> Result<MessageItem, String> {
+    let client = ensure_connected(&app, &state).await?;
+    let source = peer_ref_for(&state, &peer_id).await?;
+    let target = peer_ref_for(&state, &target_id).await?;
+    let mut messages = client
+        .forward_messages(target, &[message_id], source)
+        .await
+        .map_err(|err| friendly(err.to_string()))?;
+    messages
+        .drain(..)
+        .flatten()
+        .next()
+        .map(|message| message_to_item(&message))
+        .ok_or_else(|| "Сообщение не удалось переслать".to_string())
+}
+
+#[tauri::command]
+pub async fn pin_message(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    peer_id: String,
+    message_id: i32,
+) -> Result<(), String> {
+    let client = ensure_connected(&app, &state).await?;
+    let peer_ref = peer_ref_for(&state, &peer_id).await?;
+    client
+        .pin_message(peer_ref, message_id)
+        .await
+        .map_err(|err| friendly(err.to_string()))?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn send_typing(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    peer_id: String,
+) -> Result<(), String> {
+    let client = ensure_connected(&app, &state).await?;
+    let peer_ref = peer_ref_for(&state, &peer_id).await?;
+    let request = tl::functions::messages::SetTyping {
+        peer: peer_ref.into(),
+        top_msg_id: None,
+        action: tl::enums::SendMessageAction::Typing(tl::types::SendMessageTypingAction),
+    };
+    client
+        .invoke(&request)
+        .await
+        .map_err(|err| friendly(err.to_string()))?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -1590,63 +1758,115 @@ fn reply_keyboard(message: &Message) -> Option<Vec<Vec<BotButton>>> {
     }
 }
 
+fn rarity_label(rarity: &tl::enums::StarGiftAttributeRarity) -> String {
+    match rarity {
+        tl::enums::StarGiftAttributeRarity::Uncommon(_) => "необычный".to_string(),
+        tl::enums::StarGiftAttributeRarity::Rare(_) => "редкий".to_string(),
+        tl::enums::StarGiftAttributeRarity::Epic(_) => "эпический".to_string(),
+        tl::enums::StarGiftAttributeRarity::Legendary(_) => "легендарный".to_string(),
+        tl::enums::StarGiftAttributeRarity::Rarity(value) => {
+            format!("{:.1}%", value.permille as f64 / 10.0)
+        }
+    }
+}
+
+fn gift_background(gift: &tl::types::StarGift) -> (Option<i64>, Option<i64>, Option<i64>) {
+    match &gift.background {
+        Some(background) => (
+            Some(background.center_color as i64),
+            Some(background.edge_color as i64),
+            Some(background.text_color as i64),
+        ),
+        None => (None, None, None),
+    }
+}
+
+fn simple_gift(gift: &tl::types::StarGift, upgraded: bool, number: Option<i32>) -> GiftInfo {
+    let (center, edge, text) = gift_background(gift);
+    GiftInfo {
+        title: gift
+            .title
+            .clone()
+            .unwrap_or_else(|| "Подарок Telegram".to_string()),
+        subtitle: Some(if upgraded {
+            "улучшен до уникального".to_string()
+        } else {
+            format!("{} звёзд", gift.stars)
+        }),
+        stars: Some(gift.stars),
+        upgraded,
+        limited: gift.limited,
+        number,
+        has_sticker: true,
+        center_color: center,
+        edge_color: edge,
+        text_color: text,
+        ..Default::default()
+    }
+}
+
+fn unique_gift(gift: &tl::types::StarGiftUnique) -> GiftInfo {
+    let mut model = None;
+    let mut pattern = None;
+    let mut backdrop = None;
+    let mut center = None;
+    let mut edge = None;
+    let mut text = None;
+    let mut rarity = None;
+
+    for attribute in &gift.attributes {
+        match attribute {
+            tl::enums::StarGiftAttribute::Model(value) => {
+                model = Some(value.name.clone());
+                rarity = Some(rarity_label(&value.rarity));
+            }
+            tl::enums::StarGiftAttribute::Pattern(value) => {
+                pattern = Some(value.name.clone());
+            }
+            tl::enums::StarGiftAttribute::Backdrop(value) => {
+                backdrop = Some(value.name.clone());
+                center = Some(value.center_color as i64);
+                edge = Some(value.edge_color as i64);
+                text = Some(value.text_color as i64);
+            }
+            _ => {}
+        }
+    }
+
+    GiftInfo {
+        title: gift.title.clone(),
+        subtitle: Some("уникальный подарок".to_string()),
+        unique: true,
+        upgraded: true,
+        number: Some(gift.num),
+        slug: Some(gift.slug.clone()),
+        model,
+        pattern,
+        backdrop,
+        rarity,
+        center_color: center,
+        edge_color: edge,
+        text_color: text,
+        ..Default::default()
+    }
+}
+
 fn gift_info(message: &Message) -> Option<GiftInfo> {
     let action = message.action()?;
     match action {
-        tl::enums::MessageAction::StarGift(value) => match &value.gift {
-            tl::enums::StarGift::Gift(gift) => Some(GiftInfo {
-                title: gift
-                    .title
-                    .clone()
-                    .unwrap_or_else(|| "Подарок Telegram".to_string()),
-                subtitle: Some(if value.upgraded {
-                    "улучшен до уникального".to_string()
-                } else {
-                    format!("{} звёзд", gift.stars)
-                }),
-                stars: Some(gift.stars),
-                unique: false,
-                upgraded: value.upgraded,
-                limited: gift.limited,
-                number: value.gift_num,
-                has_sticker: true,
-            }),
-            tl::enums::StarGift::Unique(gift) => Some(GiftInfo {
-                title: gift.title.clone(),
-                subtitle: Some("улучшен до уникального".to_string()),
-                stars: None,
-                unique: true,
-                upgraded: true,
-                limited: false,
-                number: Some(gift.num),
-                has_sticker: false,
-            }),
-        },
-        tl::enums::MessageAction::StarGiftUnique(value) => match &value.gift {
-            tl::enums::StarGift::Gift(gift) => Some(GiftInfo {
-                title: gift
-                    .title
-                    .clone()
-                    .unwrap_or_else(|| "Уникальный подарок".to_string()),
-                subtitle: Some("NFT-подарок".to_string()),
-                stars: Some(gift.stars),
-                unique: true,
-                upgraded: true,
-                limited: gift.limited,
-                number: None,
-                has_sticker: true,
-            }),
-            tl::enums::StarGift::Unique(gift) => Some(GiftInfo {
-                title: gift.title.clone(),
-                subtitle: Some("NFT-подарок".to_string()),
-                stars: None,
-                unique: true,
-                upgraded: true,
-                limited: false,
-                number: Some(gift.num),
-                has_sticker: false,
-            }),
-        },
+        tl::enums::MessageAction::StarGift(value) => Some(match &value.gift {
+            tl::enums::StarGift::Gift(gift) => simple_gift(gift, value.upgraded, value.gift_num),
+            tl::enums::StarGift::Unique(gift) => unique_gift(gift),
+        }),
+        tl::enums::MessageAction::StarGiftUnique(value) => Some(match &value.gift {
+            tl::enums::StarGift::Gift(gift) => {
+                let mut info = simple_gift(gift, true, None);
+                info.unique = true;
+                info.subtitle = Some("NFT-подарок".to_string());
+                info
+            }
+            tl::enums::StarGift::Unique(gift) => unique_gift(gift),
+        }),
         tl::enums::MessageAction::GiftStars(value) => Some(GiftInfo {
             title: "Звёзды Telegram".to_string(),
             subtitle: Some(format!("{} звёзд", value.stars)),
@@ -1700,6 +1920,61 @@ fn media_label(media: &Media) -> &'static str {
     }
 }
 
+fn entity_info(entity: &tl::enums::MessageEntity) -> Option<MessageEntityInfo> {
+    let (kind, offset, length, url, language) = match entity {
+        tl::enums::MessageEntity::Bold(value) => ("bold", value.offset, value.length, None, None),
+        tl::enums::MessageEntity::Italic(value) => ("italic", value.offset, value.length, None, None),
+        tl::enums::MessageEntity::Underline(value) => {
+            ("underline", value.offset, value.length, None, None)
+        }
+        tl::enums::MessageEntity::Strike(value) => ("strike", value.offset, value.length, None, None),
+        tl::enums::MessageEntity::Spoiler(value) => ("spoiler", value.offset, value.length, None, None),
+        tl::enums::MessageEntity::Code(value) => ("code", value.offset, value.length, None, None),
+        tl::enums::MessageEntity::Pre(value) => (
+            "pre",
+            value.offset,
+            value.length,
+            None,
+            Some(value.language.clone()),
+        ),
+        tl::enums::MessageEntity::Blockquote(value) => {
+            ("blockquote", value.offset, value.length, None, None)
+        }
+        tl::enums::MessageEntity::TextUrl(value) => (
+            "textUrl",
+            value.offset,
+            value.length,
+            Some(value.url.clone()),
+            None,
+        ),
+        tl::enums::MessageEntity::Url(value) => ("url", value.offset, value.length, None, None),
+        tl::enums::MessageEntity::Mention(value) => {
+            ("mention", value.offset, value.length, None, None)
+        }
+        tl::enums::MessageEntity::Hashtag(value) => {
+            ("hashtag", value.offset, value.length, None, None)
+        }
+        _ => return None,
+    };
+    Some(MessageEntityInfo {
+        kind: kind.to_string(),
+        offset,
+        length,
+        url,
+        language,
+    })
+}
+
+fn message_entities(message: &Message) -> Vec<MessageEntityInfo> {
+    let tl::enums::Message::Message(raw) = &message.raw else {
+        return Vec::new();
+    };
+    raw.entities
+        .as_ref()
+        .map(|entities| entities.iter().filter_map(entity_info).collect())
+        .unwrap_or_default()
+}
+
 fn message_to_item(message: &Message) -> MessageItem {
     let media = message.media().as_ref().and_then(media_info);
     let text = message.text().to_string();
@@ -1725,6 +2000,7 @@ fn message_to_item(message: &Message) -> MessageItem {
         buttons: reply_buttons(message),
         keyboard: reply_keyboard(message),
         gift: gift_info(message),
+        entities: message_entities(message),
     }
 }
 
@@ -1825,6 +2101,408 @@ fn media_file_name(media: &Media) -> Option<String> {
         Media::Sticker(sticker) => sticker.document.name().map(str::to_string),
         _ => None,
     }
+}
+
+fn peer_ref_from_parts(kind: PeerKind, id: i64, access_hash: Option<i64>) -> PeerRef {
+    let peer_id = match kind {
+        PeerKind::User => PeerId::user_unchecked(id),
+        PeerKind::Chat => PeerId::chat_unchecked(id),
+        PeerKind::Channel => PeerId::channel_unchecked(id),
+    };
+    PeerRef {
+        id: peer_id,
+        auth: PeerAuth::from_hash(access_hash.unwrap_or(0)),
+    }
+}
+
+fn raw_peer_bare_id(peer: &tl::enums::Peer) -> i64 {
+    match peer {
+        tl::enums::Peer::User(value) => value.user_id,
+        tl::enums::Peer::Chat(value) => value.chat_id,
+        tl::enums::Peer::Channel(value) => value.channel_id,
+    }
+}
+
+fn story_kind(media: &tl::enums::MessageMedia) -> String {
+    match media {
+        tl::enums::MessageMedia::Photo(_) => "photo".to_string(),
+        tl::enums::MessageMedia::Document(document) => {
+            if document.video {
+                "video".to_string()
+            } else {
+                "document".to_string()
+            }
+        }
+        _ => "media".to_string(),
+    }
+}
+
+fn story_entry(item: &tl::enums::StoryItem) -> Option<StoryEntry> {
+    let tl::enums::StoryItem::Item(story) = item else {
+        return None;
+    };
+    Some(StoryEntry {
+        id: story.id,
+        date: story.date as i64,
+        expire: story.expire_date as i64,
+        caption: story.caption.clone().unwrap_or_default(),
+        kind: story_kind(&story.media),
+        out: story.out,
+    })
+}
+
+fn story_titles(
+    users: &[tl::enums::User],
+    chats: &[tl::enums::Chat],
+) -> (HashMap<i64, String>, HashMap<i64, String>) {
+    let mut user_titles = HashMap::new();
+    let mut chat_titles = HashMap::new();
+
+    for user in users {
+        if let tl::enums::User::User(raw) = user {
+            let name = [raw.first_name.as_deref(), raw.last_name.as_deref()]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" ");
+            let name = if name.trim().is_empty() {
+                raw.username
+                    .clone()
+                    .unwrap_or_else(|| "Пользователь".to_string())
+            } else {
+                name
+            };
+            user_titles.insert(raw.id, name);
+        }
+    }
+
+    for chat in chats {
+        match chat {
+            tl::enums::Chat::Chat(raw) => {
+                chat_titles.insert(raw.id, raw.title.clone());
+            }
+            tl::enums::Chat::Channel(raw) => {
+                chat_titles.insert(raw.id, raw.title.clone());
+            }
+            tl::enums::Chat::Forbidden(raw) => {
+                chat_titles.insert(raw.id, raw.title.clone());
+            }
+            tl::enums::Chat::ChannelForbidden(raw) => {
+                chat_titles.insert(raw.id, raw.title.clone());
+            }
+            _ => {}
+        }
+    }
+
+    (user_titles, chat_titles)
+}
+
+#[tauri::command]
+pub async fn list_archived(
+    app: AppHandle,
+    state: State<'_, TgState>,
+) -> Result<Vec<ChatItem>, String> {
+    let client = ensure_connected(&app, &state).await?;
+    let request = tl::functions::messages::GetDialogs {
+        exclude_pinned: true,
+        folder_id: Some(1),
+        offset_date: 0,
+        offset_id: 0,
+        offset_peer: tl::enums::InputPeer::Empty,
+        limit: 100,
+        hash: 0,
+    };
+    let response = client
+        .invoke(&request)
+        .await
+        .map_err(|err| friendly(err.to_string()))?;
+
+    let (dialogs, messages, chats, users) = match response {
+        tl::enums::messages::Dialogs::Dialogs(value) => {
+            (value.dialogs, value.messages, value.chats, value.users)
+        }
+        tl::enums::messages::Dialogs::Slice(value) => {
+            (value.dialogs, value.messages, value.chats, value.users)
+        }
+        tl::enums::messages::Dialogs::NotModified(_) => return Ok(Vec::new()),
+    };
+
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|value| value.as_secs() as i64)
+        .unwrap_or(0);
+
+    let mut refs = HashMap::new();
+    let mut contacts = HashMap::new();
+
+    for user in users {
+        if let tl::enums::User::User(raw) = &user {
+            refs.insert(
+                raw.id,
+                peer_ref_from_parts(PeerKind::User, raw.id, raw.access_hash),
+            );
+        }
+        let peer = Peer::User(User::from_raw(&client, user));
+        contacts.insert(peer_id_of(&peer), peer);
+    }
+
+    for chat in chats {
+        let id = match &chat {
+            tl::enums::Chat::Chat(raw) => raw.id,
+            tl::enums::Chat::Channel(raw) => raw.id,
+            tl::enums::Chat::Forbidden(raw) => raw.id,
+            tl::enums::Chat::ChannelForbidden(raw) => raw.id,
+            _ => 0,
+        };
+        if id > 0 {
+            let (kind, hash) = match &chat {
+                tl::enums::Chat::Channel(raw) => (PeerKind::Channel, raw.access_hash),
+                tl::enums::Chat::ChannelForbidden(raw) => (PeerKind::Channel, Some(raw.access_hash)),
+                _ => (PeerKind::Chat, None),
+            };
+            refs.insert(id, peer_ref_from_parts(kind, id, hash));
+        }
+        let peer = Peer::from_raw(&client, chat);
+        contacts.insert(peer_id_of(&peer), peer);
+    }
+
+    let mut items = Vec::new();
+    for dialog in dialogs {
+        let tl::enums::Dialog::Dialog(value) = dialog else {
+            continue;
+        };
+        let bare_id = raw_peer_bare_id(&value.peer);
+        let Some(peer) = contacts.get(&bare_id) else {
+            continue;
+        };
+        let last = messages.iter().find_map(|message| match message {
+            tl::enums::Message::Message(raw) if raw.id == value.top_message => Some(raw),
+            _ => None,
+        });
+        let preview = last
+            .map(|raw| {
+                raw.message
+                    .clone()
+                    .filter(|text| !text.trim().is_empty())
+                    .unwrap_or_else(|| {
+                        if raw.media.is_some() {
+                            "Медиа".to_string()
+                        } else {
+                            String::new()
+                        }
+                    })
+            })
+            .unwrap_or_default();
+        let date = last.map(|raw| raw.date as i64).unwrap_or(0);
+        let muted = value
+            .notify_settings
+            .mute_until
+            .map(|until| until == i32::MAX || until as i64 > now)
+            .unwrap_or(false);
+
+        items.push(ChatItem {
+            id: bare_id.to_string(),
+            title: peer_title(peer),
+            preview: preview.replace('\n', " "),
+            date,
+            unread: value.unread_count,
+            pinned: value.pinned,
+            muted,
+            kind: peer_kind(peer).to_string(),
+            premium: peer_premium(peer),
+            verified: peer_verified(peer),
+            read_outbox: value.read_outbox_max_id,
+            username: peer_username(peer),
+            online: peer_online(peer),
+            can_post: peer_can_post(peer),
+        });
+    }
+
+    state.peers.lock().await.extend(refs);
+    state.contacts.lock().await.extend(contacts);
+    Ok(items)
+}
+
+#[tauri::command]
+pub async fn archive_chat(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    peer_id: String,
+    archived: bool,
+) -> Result<(), String> {
+    let client = ensure_connected(&app, &state).await?;
+    let peer_ref = peer_ref_for(&state, &peer_id).await?;
+    let request = tl::functions::folders::EditPeerFolders {
+        folder_peers: vec![tl::types::InputFolderPeer {
+            peer: peer_ref.into(),
+            folder_id: if archived { 1 } else { 0 },
+        }],
+    };
+    client
+        .invoke(&request)
+        .await
+        .map_err(|err| friendly(err.to_string()))?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn stories_feed(
+    app: AppHandle,
+    state: State<'_, TgState>,
+) -> Result<Vec<StoryPeer>, String> {
+    let client = ensure_connected(&app, &state).await?;
+    let response = client
+        .invoke(&tl::functions::stories::GetAllStories {
+            next: false,
+            hidden: false,
+            state: None,
+        })
+        .await
+        .map_err(|err| friendly(err.to_string()))?;
+
+    let tl::enums::stories::AllStories::Stories(all) = response else {
+        return Ok(Vec::new());
+    };
+
+    let (user_titles, chat_titles) = story_titles(&all.users, &all.chats);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|value| value.as_secs() as i64)
+        .unwrap_or(0);
+    let mut result = Vec::new();
+
+    for entry in all.peer_stories {
+        let peer_id = raw_peer_bare_id(&entry.peer);
+        let stories: Vec<&tl::types::StoryItem> = entry
+            .stories
+            .iter()
+            .filter_map(|item| match item {
+                tl::enums::StoryItem::Item(story) if story.expire_date as i64 > now => Some(story),
+                _ => None,
+            })
+            .collect();
+        if stories.is_empty() {
+            continue;
+        }
+        let unread = entry
+            .max_read_id
+            .map(|max| stories.iter().any(|story| story.id > max))
+            .unwrap_or(true);
+        let out = stories.iter().all(|story| story.out);
+        let title = user_titles
+            .get(&peer_id)
+            .or_else(|| chat_titles.get(&peer_id))
+            .cloned()
+            .unwrap_or_else(|| "История".to_string());
+
+        result.push(StoryPeer {
+            peer_id: peer_id.to_string(),
+            title,
+            count: stories.len() as i32,
+            unread,
+            out,
+            premium: false,
+        });
+    }
+
+    result.sort_by(|a, b| b.unread.cmp(&a.unread));
+    Ok(result)
+}
+
+#[tauri::command]
+pub async fn stories_list(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    peer_id: String,
+) -> Result<Vec<StoryEntry>, String> {
+    let client = ensure_connected(&app, &state).await?;
+    let peer_ref = peer_ref_for(&state, &peer_id).await?;
+    let response = client
+        .invoke(&tl::functions::stories::GetPeerStories {
+            peer: peer_ref.into(),
+        })
+        .await
+        .map_err(|err| friendly(err.to_string()))?;
+
+    let tl::enums::stories::PeerStories::Stories(value) = response else {
+        return Ok(Vec::new());
+    };
+
+    let mut entries: Vec<StoryEntry> = value
+        .stories
+        .stories
+        .iter()
+        .filter_map(story_entry)
+        .collect();
+    entries.sort_by_key(|entry| entry.date);
+    Ok(entries)
+}
+
+#[tauri::command]
+pub async fn story_media(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    peer_id: String,
+    story_id: i32,
+) -> Result<Option<String>, String> {
+    let client = ensure_connected(&app, &state).await?;
+    let peer_ref = peer_ref_for(&state, &peer_id).await?;
+    let response = client
+        .invoke(&tl::functions::stories::GetStoriesByID {
+            peer: peer_ref.into(),
+            id: vec![story_id],
+        })
+        .await
+        .map_err(|err| friendly(err.to_string()))?;
+
+    let tl::enums::stories::Stories::Stories(value) = response else {
+        return Ok(None);
+    };
+    let Some(story) = value.stories.iter().find_map(|item| match item {
+        tl::enums::StoryItem::Item(story) if story.id == story_id => Some(story),
+        _ => None,
+    }) else {
+        return Ok(None);
+    };
+    let Some(media) = Media::from_raw(story.media.clone()) else {
+        return Ok(None);
+    };
+
+    let path = media_dir(&app)?.join(format!(
+        "story-{peer_id}-{story_id}.{}",
+        media_ext(&media)
+    ));
+    if !std::fs::metadata(&path)
+        .map(|meta| meta.len() > 0)
+        .unwrap_or(false)
+    {
+        if path.exists() {
+            let _ = std::fs::remove_file(&path);
+        }
+        client
+            .download_media(&media, &path)
+            .await
+            .map_err(|err| friendly(err.to_string()))?;
+    }
+    Ok(Some(path.to_string_lossy().to_string()))
+}
+
+#[tauri::command]
+pub async fn stories_read(
+    app: AppHandle,
+    state: State<'_, TgState>,
+    peer_id: String,
+    max_id: i32,
+) -> Result<(), String> {
+    let client = ensure_connected(&app, &state).await?;
+    let peer_ref = peer_ref_for(&state, &peer_id).await?;
+    let _ = client
+        .invoke(&tl::functions::stories::ReadStories {
+            peer: peer_ref.into(),
+            max_id,
+        })
+        .await;
+    Ok(())
 }
 
 #[allow(dead_code)]

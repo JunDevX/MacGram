@@ -292,6 +292,7 @@ export function MessageList({
                   {message.text && (
                     <RichText
                       text={message.text}
+                      entities={message.entities}
                       largeEmoji={largeEmoji && !message.media}
                       onTgLink={onTgLink}
                       onToast={onToast}

@@ -413,12 +413,187 @@
   background: transparent;
 }
 
+/* ---------- Сплэш по центру ---------- */
+.splash {
+  width: 100%;
+  text-align: center;
+}
+
+.app-body > .splash {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+/* ---------- Компактные настройки ---------- */
+.quick-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 52px 16px 16px;
+  background: rgba(8, 12, 18, 0.22);
+  backdrop-filter: blur(6px);
+  animation: fade-in 0.18s ease both;
+}
+
+.quick-panel {
+  position: fixed;
+  top: 52px;
+  right: 16px;
+  width: min(376px, calc(100vw - 24px));
+  max-height: calc(100vh - 68px);
+  overflow-y: auto;
+  border-radius: 20px;
+  background: var(--panel-solid, var(--panel));
+  box-shadow: var(--shadow-2);
+  transform-origin: top right;
+  animation: quick-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes quick-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.quick-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 12px 6px 16px;
+}
+
+.quick-header h2 {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+
+.quick-body {
+  padding: 4px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.quick-section h3 {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  margin: 0 0 8px 2px;
+}
+
+.quick-themes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.quick-theme {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--hover);
+  box-shadow: inset 0 0 0 0.5px var(--line);
+  font-size: 11.5px;
+  font-weight: 550;
+  text-align: left;
+  color: var(--text);
+  transition: box-shadow 0.16s, transform 0.16s;
+}
+
+.quick-theme > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quick-theme:hover {
+  transform: translateY(-1px);
+}
+
+.quick-theme.active {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.quick-theme .theme-preview {
+  width: 100%;
+}
+
+.quick-accent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.quick-accent-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2);
+  transition: transform 0.16s, box-shadow 0.16s;
+}
+
+.quick-accent-dot:hover {
+  transform: scale(1.08);
+}
+
+.quick-accent-dot.active {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 2px var(--panel-solid, #fff), 0 0 0 3.5px var(--accent);
+}
+
+.quick-proxy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quick-row {
+  display: flex;
+  gap: 8px;
+}
+
+.quick-row .field {
+  flex: 1;
+  min-width: 0;
+}
+
+.quick-row .field.port {
+  flex: 0 0 80px;
+}
+
+.quick-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .settings-view[data-dir],
   .attach-menu,
   .attach-item,
   .gift-card,
-  .bot-keyboard {
+  .bot-keyboard,
+  .quick-panel {
     animation: none !important;
   }
 }

@@ -7,6 +7,8 @@ export const DEFAULT_PREFS: Prefs = {
   accent: 'green',
   avatarShape: 'round',
   avatarRadius: 50,
+  iconShape: 'round',
+  liquidGlass: true,
   showStories: true,
   messageScale: 1,
   navOrder: ['chats', 'profile', 'settings'],
@@ -40,6 +42,8 @@ function sanitize(raw: unknown): Prefs {
   return {
     ...DEFAULT_PREFS,
     ...value,
+    iconShape: value.iconShape === 'squircle' ? 'squircle' : DEFAULT_PREFS.iconShape,
+    liquidGlass: value.liquidGlass !== false,
     navOrder: order,
     navHidden: hidden,
     messageScale:

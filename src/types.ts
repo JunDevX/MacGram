@@ -4,6 +4,8 @@ export type AccentId = 'green' | 'blue' | 'violet' | 'pink' | 'red' | 'orange' |
 
 export type AvatarShape = 'round' | 'squircle';
 
+export type IconShape = 'round' | 'squircle';
+
 export type NavTab = 'chats' | 'profile' | 'settings';
 
 export type Section = NavTab | 'theme';
@@ -34,6 +36,8 @@ export type Prefs = {
   accent: AccentId;
   avatarShape: AvatarShape;
   avatarRadius: number;
+  iconShape: IconShape;
+  liquidGlass: boolean;
   showStories: boolean;
   messageScale: number;
   navOrder: NavTab[];
@@ -145,6 +149,36 @@ export type GiftInfo = {
   limited?: boolean;
   number?: number | null;
   hasSticker?: boolean;
+  slug?: string | null;
+  model?: string | null;
+  pattern?: string | null;
+  backdrop?: string | null;
+  rarity?: string | null;
+  centerColor?: number | null;
+  edgeColor?: number | null;
+  textColor?: number | null;
+};
+
+export type MessageEntityKind =
+  | 'bold'
+  | 'italic'
+  | 'underline'
+  | 'strike'
+  | 'spoiler'
+  | 'code'
+  | 'pre'
+  | 'blockquote'
+  | 'textUrl'
+  | 'url'
+  | 'mention'
+  | 'hashtag';
+
+export type MessageEntity = {
+  kind: MessageEntityKind | string;
+  offset: number;
+  length: number;
+  url?: string | null;
+  language?: string | null;
 };
 
 export type MessageItem = {
@@ -159,6 +193,25 @@ export type MessageItem = {
   buttons: BotButton[][];
   keyboard?: BotButton[][] | null;
   gift?: GiftInfo | null;
+  entities?: MessageEntity[];
+};
+
+export type StoryPeer = {
+  peerId: string;
+  title: string;
+  count: number;
+  unread: boolean;
+  out: boolean;
+  premium: boolean;
+};
+
+export type StoryEntry = {
+  id: number;
+  date: number;
+  expire: number;
+  caption: string;
+  kind: string;
+  out: boolean;
 };
 
 export type PeerInfo = {

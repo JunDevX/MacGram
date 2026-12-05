@@ -8,6 +8,7 @@ import type {
   Profile,
   Section,
   Settings as SettingsModel,
+  StoryPeer,
   UpdateInfo,
 } from './types';
 import { api } from './api';
@@ -21,10 +22,12 @@ import { BottomNav } from './components/BottomNav';
 import { ChatPane } from './components/ChatPane';
 import { Login } from './components/Login';
 import { Settings } from './components/Settings';
+import { QuickSettings } from './components/QuickSettings';
 import { ProfilePanel } from './components/ProfilePanel';
 import { ThemeStudio } from './components/ThemeStudio';
 import { clearAvatarCache } from './components/Avatar';
 import { PeerView } from './components/PeerView';
+import { StoryViewer } from './components/StoryViewer';
 
 const PAGE_SIZE = 40;
 
@@ -59,6 +62,11 @@ export default function App() {
   const [settings, setSettings] = useState<SettingsModel | null>(null);
   const [auth, setAuth] = useState<AuthState>({ status: 'loading' });
   const [chats, setChats] = useState<ChatItem[]>([]);
+  const [archived, setArchived] = useState<ChatItem[]>([]);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [archiveLoading, setArchiveLoading] = useState(false);
+  const [stories, setStories] = useState<StoryPeer[]>([]);
+  const [storyPeer, setStoryPeer] = useState<string | null>(null);
   const [folders, setFolders] = useState<FolderItem[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<MessageItem[]>([]);
@@ -68,6 +76,7 @@ export default function App() {
   const [systemDark, setSystemDark] = useState(false);
   const [section, setSection] = useState<Section>('chats');
   const [overlaySettings, setOverlaySettings] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [updateDismissed, setUpdateDismissed] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -122,6 +131,53 @@ export default function App() {
       setFolders([]);
     }
   }, []);
+
+  const refreshStories = useCallback(async () => {
+    if (!getPrefs().showStories) {
+      setStories([]);
+      return;
+    }
+    try {
+      setStories(await api.stories.feed());
+    } catch {
+      setStories([]);
+    }
+  }, []);
+
+  const loadArchive = useCallback(async () => {
+    setArchiveLoading(true);
+    try {
+      setArchived(await api.chats.archived());
+    } catch (err) {
+      toast(String(err), 'error', 'Архив недоступен');
+    } finally {
+      setArchiveLoading(false);
+    }
+  }, []);
+
+  const toggleArchive = useCallback(
+    (open: boolean) => {
+      setArchiveOpen(open);
+      if (open) void loadArchive();
+    },
+    [loadArchive],
+  );
+
+  const archiveChat = useCallback(
+    async (id: string, archive: boolean) => {
+      try {
+        await api.chats.archive(id, archive);
+        toast(archive ? 'Чат перемещён в архив' : 'Чат возвращён из архива', 'success');
+        setChats((prev) => prev.filter((chat) => chat.id !== id));
+        setArchived((prev) => prev.filter((chat) => chat.id !== id));
+        await refreshChats();
+        if (archiveOpen) await loadArchive();
+      } catch (err) {
+        toast(String(err), 'error', 'Не удалось изменить архив');
+      }
+    },
+    [archiveOpen, loadArchive, refreshChats],
+  );
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -252,10 +308,15 @@ export default function App() {
     if (auth.status === 'ready') {
       refreshChats();
       refreshFolders();
+      refreshStories();
       forgetBrokenZapi();
     } else {
       setChats([]);
       setFolders([]);
+      setArchived([]);
+      setArchiveOpen(false);
+      setStories([]);
+      setStoryPeer(null);
       setMessages([]);
       setActiveId(null);
       setSection('chats');
@@ -263,7 +324,7 @@ export default function App() {
       cache.current.clear();
       activeRef.current = null;
     }
-  }, [auth.status, refreshChats, refreshFolders]);
+  }, [auth.status, refreshChats, refreshFolders, refreshStories]);
 
   useEffect(() => {
     if (auth.status === 'error' && auth.error) toast(auth.error, 'error', 'Проблема с подключением');
@@ -274,6 +335,7 @@ export default function App() {
       if (event.key === 'Escape') {
         setViewer(null);
         setOverlaySettings(false);
+        setQuickOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -373,11 +435,14 @@ export default function App() {
     }
   };
 
-  const sendMessage = async (text: string) => {
+  const sendMessage = async (
+    text: string,
+    options?: { entities?: import('./types').MessageEntity[]; replyTo?: number | null },
+  ) => {
     const peerId = activeRef.current;
     if (!peerId) return;
     try {
-      const message = await api.messages.send(peerId, text);
+      const message = await api.messages.send(peerId, text, options);
       setMessages((prev) => {
         if (prev.some((item) => item.id === message.id)) return prev;
         const next = [...prev, message];
@@ -411,6 +476,60 @@ export default function App() {
       toast('Файл отправлен', 'success');
     } catch (err) {
       toast(String(err) || 'Файл не отправлен', 'error', 'Не отправлено');
+    }
+  };
+
+  const editMessage = async (
+    message: MessageItem,
+    text: string,
+    entities: import('./types').MessageEntity[],
+  ) => {
+    try {
+      const updated = await api.messages.edit(message.peerId, message.id, text, entities);
+      const next = messagesRef.current.map((item) => (item.id === updated.id ? updated : item));
+      setMessages(next);
+      writeCache(message.peerId, next, false);
+      toast('Сообщение изменено', 'success');
+    } catch (err) {
+      toast(String(err) || 'Не удалось изменить сообщение', 'error', 'Редактирование');
+    }
+  };
+
+  const deleteMessage = async (message: MessageItem) => {
+    try {
+      await api.messages.delete(message.peerId, message.id);
+      const next = messagesRef.current.filter((item) => item.id !== message.id);
+      setMessages(next);
+      writeCache(message.peerId, next, false);
+      toast('Сообщение удалено', 'success');
+    } catch (err) {
+      toast(String(err) || 'Не удалось удалить сообщение', 'error', 'Удаление');
+    }
+  };
+
+  const forwardMessage = async (message: MessageItem, targetId: string) => {
+    try {
+      const copy = await api.messages.forward(message.peerId, targetId, message.id);
+      toast('Сообщение переслано', 'success');
+      if (activeRef.current === targetId) {
+        setMessages((prev) => {
+          if (prev.some((item) => item.id === copy.id)) return prev;
+          const next = [...prev, copy];
+          writeCache(targetId, next, false);
+          return next;
+        });
+      }
+    } catch (err) {
+      toast(String(err) || 'Не удалось переслать', 'error', 'Пересылка');
+    }
+  };
+
+  const pinMessage = async (message: MessageItem) => {
+    try {
+      await api.messages.pin(message.peerId, message.id);
+      toast('Сообщение закреплено', 'success');
+    } catch (err) {
+      toast(String(err) || 'Не удалось закрепить', 'error', 'Закрепление');
     }
   };
 
@@ -633,17 +752,24 @@ export default function App() {
                 {section === 'chats' && (
                   <Sidebar
                     chats={chats}
+                    archived={archived}
+                    archiveOpen={archiveOpen}
+                    archiveLoading={archiveLoading}
                     folders={folders}
                     activeId={activeId}
                     network={network}
                     prefs={prefs}
+                    stories={stories}
                     update={updateDismissed ? null : update}
                     updateProgress={downloadProgress}
                     downloading={downloading}
                     onSelect={openChat}
+                    onStory={setStoryPeer}
                     onSettings={toggleSettings}
                     onInstall={installUpdate}
                     onDismissUpdate={() => setUpdateDismissed(true)}
+                    onArchiveToggle={toggleArchive}
+                    onArchiveChat={archiveChat}
                   />
                 )}
                 {section === 'settings' && (
@@ -693,20 +819,27 @@ export default function App() {
             <ChatPane
               key={activeId ?? 'empty'}
               chat={activeChat}
+              chats={chats}
               messages={messages}
               loading={loadingMessages}
               loadingMore={loadingMore}
               hasMore={hasMore}
               premium={Boolean(profile?.premium)}
               myName={profile?.name ?? ''}
+              stories={stories}
               onSend={sendMessage}
               onSendFile={sendFile}
+              onStory={setStoryPeer}
               onLoadMore={loadMore}
               onBack={closeChat}
-              onSettings={() => setSection('settings')}
+              onSettings={() => setQuickOpen(true)}
               onBotButton={pressBotButton}
               onTgLink={resolveTarget}
               onOpenPeer={openPeer}
+              onEditMessage={editMessage}
+              onDeleteMessage={deleteMessage}
+              onForwardMessage={forwardMessage}
+              onPinMessage={pinMessage}
             />
 
             {viewer && (
@@ -718,6 +851,10 @@ export default function App() {
                 onOpenChat={() => openChat(viewer.chat.id)}
                 onTgLink={resolveTarget}
               />
+            )}
+
+            {storyPeer && stories.length > 0 && (
+              <StoryViewer peers={stories} startPeerId={storyPeer} onClose={() => setStoryPeer(null)} />
             )}
           </div>
         ) : auth.status === 'loading' || auth.status === 'error' ? (
@@ -761,6 +898,16 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {quickOpen && (
+        <QuickSettings
+          settings={settings}
+          prefs={prefs}
+          onSave={saveSettings}
+          onPrefs={(patch) => setPrefs(patch)}
+          onClose={() => setQuickOpen(false)}
+        />
+      )}
 
       <ToastHost />
     </div>

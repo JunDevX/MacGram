@@ -6,11 +6,14 @@ import type {
   ChatItem,
   FolderItem,
   InstallResult,
+  MessageEntity,
   MessageItem,
   OpenResult,
   PeerInfo,
   ReadReceipt,
   Settings,
+  StoryEntry,
+  StoryPeer,
   UpdateInfo,
   UpdateProgress,
 } from './types';
@@ -37,12 +40,29 @@ export const api = {
   },
   chats: {
     list: () => invoke<ChatItem[]>('list_chats'),
+    archived: () => invoke<ChatItem[]>('list_archived'),
+    archive: (peerId: string, archived: boolean) =>
+      invoke<void>('archive_chat', { peerId, archived }),
     folders: () => invoke<FolderItem[]>('list_folders'),
     avatar: (peerId: string) => invoke<string | null>('avatar', { peerId }),
   },
   messages: {
     list: (peerId: string, offsetId = 0) => invoke<MessageItem[]>('list_messages', { peerId, offsetId }),
-    send: (peerId: string, text: string) => invoke<MessageItem>('send_message', { peerId, text }),
+    send: (peerId: string, text: string, options?: { entities?: MessageEntity[]; replyTo?: number | null }) =>
+      invoke<MessageItem>('send_message', {
+        peerId,
+        text,
+        entities: options?.entities ?? null,
+        replyTo: options?.replyTo ?? null,
+      }),
+    edit: (peerId: string, messageId: number, text: string, entities?: MessageEntity[]) =>
+      invoke<MessageItem>('edit_message', { peerId, messageId, text, entities: entities ?? null }),
+    delete: (peerId: string, messageId: number) =>
+      invoke<void>('delete_message', { peerId, messageId }),
+    forward: (peerId: string, targetId: string, messageId: number) =>
+      invoke<MessageItem>('forward_message', { peerId, targetId, messageId }),
+    pin: (peerId: string, messageId: number) => invoke<void>('pin_message', { peerId, messageId }),
+    typing: (peerId: string) => invoke<void>('send_typing', { peerId }),
     sendMedia: (peerId: string, path: string) => invoke<MessageItem>('send_media', { peerId, path }),
     read: (peerId: string) => invoke<void>('mark_read', { peerId }),
     callback: (peerId: string, messageId: number, data: string) =>
@@ -52,6 +72,13 @@ export const api = {
     onRead: (callback: (receipt: ReadReceipt) => void) =>
       listen<ReadReceipt>('tg-read', (event) => callback(event.payload)),
     onStatus: (callback: (status: string) => void) => listen<string>('tg-status', (event) => callback(event.payload)),
+  },
+  stories: {
+    feed: () => invoke<StoryPeer[]>('stories_feed'),
+    list: (peerId: string) => invoke<StoryEntry[]>('stories_list', { peerId }),
+    media: (peerId: string, storyId: number) =>
+      invoke<string | null>('story_media', { peerId, storyId }),
+    read: (peerId: string, maxId: number) => invoke<void>('stories_read', { peerId, maxId }),
   },
   media: {
     url: (peerId: string, id: number) => invoke<string | null>('media_url', { peerId, messageId: id }),

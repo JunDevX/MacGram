@@ -306,6 +306,25 @@ export function Settings({
               <Row icon="sticker" label="Анимированные стикеры">
                 <Toggle value={prefs.animatedStickers} onChange={(value) => setPrefs({ animatedStickers: value })} />
               </Row>
+              <Row icon="layers" label="Форма иконок">
+                <div className="segmented small">
+                  <button
+                    className={prefs.iconShape === 'round' ? 'active' : ''}
+                    onClick={() => setPrefs({ iconShape: 'round' })}
+                  >
+                    Круглые
+                  </button>
+                  <button
+                    className={prefs.iconShape === 'squircle' ? 'active' : ''}
+                    onClick={() => setPrefs({ iconShape: 'squircle' })}
+                  >
+                    Квадратные
+                  </button>
+                </div>
+              </Row>
+              <Row icon="sparkles" label="Liquid Glass">
+                <Toggle value={prefs.liquidGlass} onChange={(value) => setPrefs({ liquidGlass: value })} />
+              </Row>
             </div>
           </div>
 
@@ -464,6 +483,35 @@ export function Settings({
                   {prefs.accent === item.id && <Icon name="check" size={14} />}
                 </button>
               ))}
+            </div>
+          </div>
+
+          <div className="settings-section">
+            <h3>Иконки и стекло</h3>
+            <div className="settings-card">
+              <Row icon="layers" label="Форма иконок">
+                <div className="segmented small">
+                  <button
+                    className={prefs.iconShape === 'round' ? 'active' : ''}
+                    onClick={() => setPrefs({ iconShape: 'round' })}
+                  >
+                    Круглые
+                  </button>
+                  <button
+                    className={prefs.iconShape === 'squircle' ? 'active' : ''}
+                    onClick={() => setPrefs({ iconShape: 'squircle' })}
+                  >
+                    Квадратные
+                  </button>
+                </div>
+              </Row>
+              <Row icon="sparkles" label="Liquid Glass">
+                <Toggle value={prefs.liquidGlass} onChange={(value) => setPrefs({ liquidGlass: value })} />
+              </Row>
+              <p className="hint">
+                Liquid Glass добавляет полупрозрачные панели с размытием и мягкими бликами. Отключите, если нужен
+                максимально простой и быстрый интерфейс.
+              </p>
             </div>
           </div>
 

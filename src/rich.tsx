@@ -1,6 +1,6 @@
 ﻿'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ChatItem, MediaInfo, MessageItem } from './types';
+import type { ChatItem, MediaInfo, MessageEntity, MessageItem } from './types';
 import { ALL_EMOJI, EMOJI_PACKS, isKnownEmoji } from './emoji';
 import { Icon } from './components/Icons';
 
@@ -11,7 +11,7 @@ export type Segment =
   | { type: 'mention'; value: string };
 
 const REGEX =
-  /(https?:\/\/[^\s<>"'В«В»]+|tg:\/\/[^\s<>"'В«В»]+|(?:www\.)[^\s<>"'В«В»]+|(?<![\w@/.])@[A-Za-z][A-Za-z0-9_]{3,31}\b|t\.me\/[A-Za-z0-9_+/]+|\+?\d[\d\s()\-]{8,}\d)/g;
+  /(https?:\/\/[^\s<>"'«»]+|tg:\/\/[^\s<>"'«»]+|(?:www\.)[^\s<>"'«»]+|(?<![\w@/.])@[A-Za-z][A-Za-z0-9_]{3,31}\b|t\.me\/[A-Za-z0-9_+/]+|\+?\d[\d\s()\-]{8,}\d)/g;
 
 const EMOJI_GROUP = new RegExp(`(${ALL_EMOJI.map((emoji) => emoji.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'g');
 
@@ -70,63 +70,210 @@ export function parseText(raw: string): Segment[] {
 const emojiCache = new Map<string, string | null>();
 type Props = {
   text: string;
+  entities?: MessageEntity[];
   largeEmoji?: boolean;
   onTgLink: (target: { tg?: number | null; username?: string | null; url: string }) => void;
   onToast: (text: string) => void;
 };
 
-export function RichText({ text, largeEmoji, onTgLink, onToast }: Props) {
+function renderSegments(
+  segments: Segment[],
+  onTgLink: Props['onTgLink'],
+  onToast: Props['onToast'],
+) {
+  return segments.map((segment, index) => {
+    if (segment.type === 'emoji')
+      return (
+        <span key={index} className="emoji">
+          {segment.value}
+        </span>
+      );
+    if (segment.type === 'text') return <span key={index}>{segment.value}</span>;
+    if (segment.type === 'mention') {
+      const username = segment.value.slice(1);
+      return (
+        <a
+          key={index}
+          href="#"
+          className="msg-link"
+          onClick={(event) => {
+            event.preventDefault();
+            onTgLink({ username, url: segment.value });
+          }}
+        >
+          {segment.value}
+        </a>
+      );
+    }
+    const isTg = segment.tg != null || segment.username != null || segment.url.startsWith('tg://');
+    return (
+      <a
+        key={index}
+        href={segment.url}
+        className="msg-link"
+        onClick={(event) => {
+          event.preventDefault();
+          if (isTg) {
+            onTgLink({ tg: segment.tg ?? null, username: segment.username ?? null, url: segment.url });
+            return;
+          }
+          import('./api').then(({ api }) => {
+            api.app.openExternal(segment.url).catch((err) => onToast(String(err)));
+          });
+        }}
+      >
+        {segment.value}
+      </a>
+    );
+  });
+}
+
+function wrapEntity(
+  entity: MessageEntity,
+  inner: React.ReactNode,
+  key: string,
+  onTgLink: Props['onTgLink'],
+  onToast: Props['onToast'],
+) {
+  switch (entity.kind) {
+    case 'bold':
+      return (
+        <strong key={key} className="fmt-bold">
+          {inner}
+        </strong>
+      );
+    case 'italic':
+      return (
+        <em key={key} className="fmt-italic">
+          {inner}
+        </em>
+      );
+    case 'underline':
+      return (
+        <u key={key} className="fmt-underline">
+          {inner}
+        </u>
+      );
+    case 'strike':
+      return (
+        <s key={key} className="fmt-strike">
+          {inner}
+        </s>
+      );
+    case 'spoiler':
+      return (
+        <span key={key} className="fmt-spoiler">
+          {inner}
+        </span>
+      );
+    case 'code':
+      return (
+        <code key={key} className="fmt-code">
+          {inner}
+        </code>
+      );
+    case 'pre':
+      return (
+        <pre key={key} className="fmt-pre">
+          <code>{inner}</code>
+        </pre>
+      );
+    case 'blockquote':
+      return (
+        <blockquote key={key} className="fmt-quote">
+          {inner}
+        </blockquote>
+      );
+    case 'textUrl':
+    case 'url': {
+      const url = entity.url ?? '';
+      if (!url) return <span key={key}>{inner}</span>;
+      return (
+        <a
+          key={key}
+          href={url}
+          className="msg-link"
+          onClick={(event) => {
+            event.preventDefault();
+            import('./api').then(({ api }) => {
+              api.app.openExternal(url).catch((err) => onToast(String(err)));
+            });
+          }}
+        >
+          {inner}
+        </a>
+      );
+    }
+    case 'mention': {
+      const value = typeof inner === 'string' ? inner : '';
+      return (
+        <a
+          key={key}
+          href="#"
+          className="msg-link"
+          onClick={(event) => {
+            event.preventDefault();
+            onTgLink({ username: value.replace(/^@/, ''), url: value });
+          }}
+        >
+          {inner}
+        </a>
+      );
+    }
+    default:
+      return <span key={key}>{inner}</span>;
+  }
+}
+
+function renderEntities(
+  text: string,
+  entities: MessageEntity[],
+  onTgLink: Props['onTgLink'],
+  onToast: Props['onToast'],
+) {
+  const list = entities
+    .map((entity) => {
+      const offset = Math.max(0, Math.min(text.length, entity.offset));
+      const length = Math.max(0, Math.min(entity.length, text.length - offset));
+      return { ...entity, offset, length };
+    })
+    .filter((entity) => entity.length > 0);
+
+  const bounds = new Set<number>([0, text.length]);
+  for (const entity of list) {
+    bounds.add(entity.offset);
+    bounds.add(entity.offset + entity.length);
+  }
+  const points = [...bounds].sort((a, b) => a - b);
+  const nodes: React.ReactNode[] = [];
+
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const from = points[index];
+    const to = points[index + 1];
+    if (from === to) continue;
+    const slice = text.slice(from, to);
+    const active = list
+      .filter((entity) => entity.offset <= from && entity.offset + entity.length >= to)
+      .sort((a, b) => b.length - a.length || a.offset - b.offset);
+
+    let node: React.ReactNode = <span key={`slice-${from}`}>{renderSegments(parseText(slice), onTgLink, onToast)}</span>;
+    for (const entity of active) {
+      node = wrapEntity(entity, node, `${entity.kind}-${entity.offset}-${index}`, onTgLink, onToast);
+    }
+    nodes.push(node);
+  }
+
+  return nodes;
+}
+
+export function RichText({ text, entities, largeEmoji, onTgLink, onToast }: Props) {
   const segments = useMemo(() => parseText(text), [text]);
   const onlyEmoji = segments.every((segment) => segment.type === 'emoji' || (segment.type === 'text' && !segment.value.trim()));
+  const formatted = entities && entities.length > 0;
 
   return (
-    <div className={`rich-text${onlyEmoji && largeEmoji ? ' large-emoji' : ''}`}>
-      {segments.map((segment, index) => {
-        if (segment.type === 'emoji') return <span key={index} className="emoji">{segment.value}</span>;
-        if (segment.type === 'text') return <span key={index}>{segment.value}</span>;
-        if (segment.type === 'mention') {
-          const username = segment.value.slice(1);
-          return (
-            <a
-              key={index}
-              href="#"
-              className="msg-link"
-              onClick={(event) => {
-                event.preventDefault();
-                onTgLink({ username, url: segment.value });
-              }}
-            >
-              {segment.value}
-            </a>
-          );
-        }
-        const isTg = segment.tg != null || segment.username != null || segment.url.startsWith('tg://');
-        const external = /^https?:\/\//i.test(segment.url) && !isTg;
-        return (
-          <a
-            key={index}
-            href={segment.url}
-            className="msg-link"
-            onClick={(event) => {
-              event.preventDefault();
-              if (isTg) {
-                onTgLink({ tg: segment.tg ?? null, username: segment.username ?? null, url: segment.url });
-                return;
-              }
-              import('./api').then(({ api }) => {
-                if (segment.url.startsWith('tel:')) {
-                  api.app.openExternal(segment.url).catch((err) => onToast(String(err)));
-                  return;
-                }
-                api.app.openExternal(segment.url).catch((err) => onToast(String(err)));
-              });
-              void external;
-            }}
-          >
-            {segment.value}
-          </a>
-        );
-      })}
+    <div className={`rich-text${formatted ? ' formatted' : ''}${onlyEmoji && largeEmoji && !formatted ? ' large-emoji' : ''}`}>
+      {formatted ? renderEntities(text, entities, onTgLink, onToast) : renderSegments(segments, onTgLink, onToast)}
     </div>
   );
 }

@@ -1,13 +1,14 @@
-﻿import { useEffect, useRef, useState } from 'react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { invoke } from '@tauri-apps/api/core';
-import type { BotButton, ChatItem, MessageItem, PeerInfo } from '../types';
+import type { BotButton, ChatItem, MessageEntity, MessageItem, PeerInfo, StoryPeer } from '../types';
 import { api, formatDay, formatSize, formatTime } from '../api';
 import { Icon } from './Icons';
 import { Avatar } from './Avatar';
 import { MessageList, StickerMedia, LottieFile, useDraft, hueOf } from './MessageList';
 import { BotKeyboard, GiftCard } from './Gift';
-import { EmojiPicker, type PremiumPack } from '../rich';
+import { EmojiPicker, RichText, type PremiumPack } from '../rich';
+import { parseArticle } from '../format';
 import { usePrefs } from '../prefs';
 import { useZapi } from '../zapi';
 import { toast } from '../toast';
@@ -15,20 +16,27 @@ import { EMOJI_PACKS } from '../emoji';
 
 type Props = {
   chat: ChatItem | null;
+  chats: ChatItem[];
   messages: MessageItem[];
   loading: boolean;
   loadingMore: boolean;
   hasMore: boolean;
   premium: boolean;
   myName: string;
-  onSend: (text: string) => void;
+  stories: StoryPeer[];
+  onSend: (text: string, options?: { entities?: MessageEntity[]; replyTo?: number | null }) => void;
   onSendFile: (path: string) => void;
+  onStory: (peerId: string) => void;
   onLoadMore: () => void;
   onBack: () => void;
   onSettings: () => void;
   onBotButton: (message: MessageItem, data: string) => void;
   onTgLink: (target: { tg?: number | null; username?: string | null; url: string }) => void;
   onOpenPeer: (info: PeerInfo, chat: ChatItem) => void;
+  onEditMessage: (message: MessageItem, text: string, entities: MessageEntity[]) => Promise<void>;
+  onDeleteMessage: (message: MessageItem) => Promise<void>;
+  onForwardMessage: (message: MessageItem, targetId: string) => Promise<void>;
+  onPinMessage: (message: MessageItem) => Promise<void>;
 };
 
 const PREMIUM_FEATURES = [
@@ -40,20 +48,27 @@ const PREMIUM_FEATURES = [
 
 export function ChatPane({
   chat,
+  chats,
   messages,
   loading,
   loadingMore,
   hasMore,
   premium,
   myName,
+  stories,
   onSend,
   onSendFile,
+  onStory,
   onLoadMore,
   onBack,
   onSettings,
   onBotButton,
   onTgLink,
   onOpenPeer,
+  onEditMessage,
+  onDeleteMessage,
+  onForwardMessage,
+  onPinMessage,
 }: Props) {
   const prefs = usePrefs();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -65,6 +80,10 @@ export function ChatPane({
   );
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [premiumPacks, setPremiumPacks] = useState<PremiumPack[]>([]);
+  const [replyTo, setReplyTo] = useState<MessageItem | null>(null);
+  const [editing, setEditing] = useState<MessageItem | null>(null);
+  const [forwarding, setForwarding] = useState<MessageItem | null>(null);
+  const typingAt = useRef(0);
   const zapi = useZapi(chat?.kind === 'user' ? chat.id : null);
 
   useEffect(() => {
@@ -79,6 +98,9 @@ export function ChatPane({
     setInfoOpen(false);
     setEmojiOpen(false);
     setMenu(null);
+    setReplyTo(null);
+    setEditing(null);
+    setForwarding(null);
     if (!chat) {
       setInfo(null);
       return;
@@ -141,6 +163,14 @@ export function ChatPane({
   const botKeyboard =
     [...messages].reverse().find((message) => message.keyboard && message.keyboard.length)?.keyboard ?? null;
   const subtitle = subtitleOf(chat, info);
+  const hasStory = stories.some((story) => story.peerId === chat.id);
+
+  const notifyTyping = () => {
+    const now = Date.now();
+    if (now - typingAt.current < 3000) return;
+    typingAt.current = now;
+    api.messages.typing(chat.id).catch(() => undefined);
+  };
 
   const renderMedia = (message: MessageItem) => (
     <MediaView
@@ -213,13 +243,23 @@ export function ChatPane({
             <Icon name="chevronLeft" size={17} />
           </button>
           <button className="chat-header-main" onClick={() => setInfoOpen(true)} title="Информация о чате">
-            <Avatar
-              peerId={chat.id}
-              title={chat.title}
-              size={38}
-              premium={chat.premium}
-              online={chat.kind === 'user' ? chat.online : undefined}
-            />
+            <span
+              className={`chat-avatar-wrap${hasStory ? ' has-story' : ''}`}
+              onClick={(event) => {
+                if (!hasStory) return;
+                event.stopPropagation();
+                onStory(chat.id);
+              }}
+              title={hasStory ? 'Открыть истории' : undefined}
+            >
+              <Avatar
+                peerId={chat.id}
+                title={chat.title}
+                size={38}
+                premium={chat.premium}
+                online={chat.kind === 'user' ? chat.online : undefined}
+              />
+            </span>
             <span className="chat-header-text">
               <span className="chat-header-title">
                 {chat.title}
@@ -353,6 +393,18 @@ export function ChatPane({
               )
             }
             onToast={(text) => toast(text, 'error')}
+            onTgLink={onTgLink}
+            replyTo={replyTo}
+            editing={editing}
+            onCancelContext={() => {
+              setReplyTo(null);
+              setEditing(null);
+            }}
+            onEdit={(text, entities) => {
+              if (editing) void onEditMessage(editing, text, entities);
+              setEditing(null);
+            }}
+            onTyping={notifyTyping}
           />
         ) : (
           <button
@@ -389,6 +441,17 @@ export function ChatPane({
               myName={myName}
               onClose={() => setMenu(null)}
               onTgLink={onTgLink}
+              onReply={(message) => {
+                setReplyTo(message);
+                setEditing(null);
+              }}
+              onEdit={(message) => {
+                setEditing(message);
+                setReplyTo(null);
+              }}
+              onDelete={(message) => void onDeleteMessage(message)}
+              onForward={(message) => setForwarding(message)}
+              onPin={(message) => void onPinMessage(message)}
             />
           ) : (
             <ChatMenu
@@ -406,7 +469,26 @@ export function ChatPane({
         </>
       )}
 
-      {infoOpen && <ChatInfoSheet chat={chat} info={info} onClose={() => setInfoOpen(false)} onTgLink={onTgLink} />}
+      {infoOpen && (
+        <ChatInfoSheet
+          chat={chat}
+          info={info}
+          onClose={() => setInfoOpen(false)}
+          onTgLink={onTgLink}
+          onStory={onStory}
+        />
+      )}
+
+      {forwarding && (
+        <ForwardSheet
+          chats={chats}
+          onClose={() => setForwarding(null)}
+          onForward={(targetId) => {
+            void onForwardMessage(forwarding, targetId);
+            setForwarding(null);
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -428,6 +510,13 @@ function useMemoList(messages: MessageItem[], needle: string) {
     );
   }, [messages, needle]);
   return value;
+}
+
+function useMemoArticle(text: string, enabled: boolean) {
+  return useMemo(
+    () => (enabled ? parseArticle(text) : { text, entities: [] as MessageEntity[] }),
+    [text, enabled],
+  );
 }
 
 export function subtitleOf(chat: ChatItem, info: PeerInfo | null): string {
@@ -574,21 +663,47 @@ function Composer({
   premiumPacks,
   onPremium,
   onToast,
+  onTgLink,
+  replyTo,
+  editing,
+  onCancelContext,
+  onEdit,
+  onTyping,
 }: {
   peerId: string;
-  onSend: (text: string) => void;
+  onSend: (text: string, options?: { entities?: MessageEntity[]; replyTo?: number | null }) => void;
   onAttach: (path: string) => void;
   emojiOpen: boolean;
   setEmojiOpen: (value: boolean) => void;
   premiumPacks: PremiumPack[];
   onPremium: () => void;
   onToast: (text: string) => void;
+  onTgLink: (target: { tg?: number | null; username?: string | null; url: string }) => void;
+  replyTo: MessageItem | null;
+  editing: MessageItem | null;
+  onCancelContext: () => void;
+  onEdit: (text: string, entities: MessageEntity[]) => void;
+  onTyping: () => void;
 }) {
   const prefs = usePrefs();
   const [text, setText, clear] = useDraft(peerId, prefs.saveDrafts);
   const [busy, setBusy] = useState(false);
   const [attachOpen, setAttachOpen] = useState(false);
+  const [article, setArticle] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
+  const preview = useMemoArticle(text, article);
+
+  useEffect(() => {
+    if (!editing) return;
+    setText(editing.text);
+    requestAnimationFrame(() => {
+      field.current?.focus();
+      if (field.current) {
+        field.current.style.height = '0px';
+        field.current.style.height = `${Math.min(field.current.scrollHeight, 140)}px`;
+      }
+    });
+  }, [editing?.id]);
 
   useEffect(() => {
     if (!attachOpen) return;
@@ -673,11 +788,46 @@ function Composer({
     });
   };
 
+  const wrapSelection = (start: string, end = start) => {
+    const element = field.current;
+    const from = element?.selectionStart ?? text.length;
+    const to = element?.selectionEnd ?? from;
+    const selected = text.slice(from, to) || 'текст';
+    const next = text.slice(0, from) + start + selected + end + text.slice(to);
+    setText(next);
+    requestAnimationFrame(() => {
+      if (!element) return;
+      element.focus();
+      element.setSelectionRange(from + start.length, from + start.length + selected.length);
+      grow();
+    });
+  };
+
+  const quoteSelection = () => {
+    const element = field.current;
+    const from = element?.selectionStart ?? text.length;
+    const lineStart = text.lastIndexOf('\n', Math.max(0, from - 1)) + 1;
+    const next = `${text.slice(0, lineStart)}> ${text.slice(lineStart)}`;
+    setText(next);
+    requestAnimationFrame(() => {
+      if (!element) return;
+      element.focus();
+      element.setSelectionRange(from + 2, from + 2);
+      grow();
+    });
+  };
+
   const submit = () => {
-    const value = text.trim();
-    if (!value) return;
-    onSend(value);
+    if (!text.trim()) return;
+    const parsed = article ? parseArticle(text) : { text, entities: [] as MessageEntity[] };
+    if (!parsed.text.trim()) return;
+    if (editing) {
+      onEdit(parsed.text, parsed.entities);
+    } else {
+      onSend(parsed.text, { entities: parsed.entities, replyTo: replyTo?.id ?? null });
+    }
     clear();
+    onCancelContext();
     setEmojiOpen(false);
     setAttachOpen(false);
     requestAnimationFrame(() => {
@@ -707,6 +857,71 @@ function Composer({
         submit();
       }}
     >
+      {(replyTo || editing) && (
+        <div className={`composer-context${editing ? ' edit' : ' reply'}`}>
+          <span className="composer-context-bar" />
+          <div className="composer-context-text">
+            <b>
+              {editing
+                ? 'Редактирование'
+                : replyTo?.out
+                  ? 'Ответ себе'
+                  : `Ответ · ${replyTo?.senderName || 'собеседник'}`}
+            </b>
+            <small>{((editing ?? replyTo)?.text || 'Медиа').slice(0, 140)}</small>
+          </div>
+          <button
+            type="button"
+            className="round-btn ghost tiny"
+            onClick={onCancelContext}
+            aria-label="Отменить"
+            title="Отменить"
+          >
+            <Icon name="close" size={12} />
+          </button>
+        </div>
+      )}
+      {article && (
+        <div className="format-bar" role="toolbar" aria-label="Форматирование статьи">
+          <button type="button" onClick={() => wrapSelection('**')} title="Жирный">
+            <b>B</b>
+          </button>
+          <button type="button" onClick={() => wrapSelection('__')} title="Курсив">
+            <i>I</i>
+          </button>
+          <button type="button" onClick={() => wrapSelection('^^')} title="Подчёркнутый">
+            <u>U</u>
+          </button>
+          <button type="button" onClick={() => wrapSelection('~~')} title="Зачёркнутый">
+            <s>S</s>
+          </button>
+          <button type="button" onClick={() => wrapSelection('`')} title="Код">
+            <span className="format-mono">{'</>'}</span>
+          </button>
+          <button type="button" onClick={quoteSelection} title="Цитата">
+            <span className="format-quote">❝</span>
+          </button>
+          <button type="button" onClick={() => wrapSelection('||')} title="Спойлер">
+            <span className="format-spoiler">Aa</span>
+          </button>
+          <button type="button" onClick={() => wrapSelection('[', '](https://)')} title="Ссылка">
+            <Icon name="link" size={15} />
+          </button>
+          <span className="format-hint">Markdown · Telegram</span>
+        </div>
+      )}
+      {article && preview.text.trim() && (
+        <div className="article-preview">
+          <div className="article-preview-head">Предпросмотр статьи</div>
+          <RichText
+            text={preview.text}
+            entities={preview.entities}
+            largeEmoji={prefs.largeEmoji}
+            onTgLink={onTgLink}
+            onToast={onToast}
+          />
+        </div>
+      )}
       {emojiOpen && (
         <EmojiPicker
           onPick={insert}
@@ -772,6 +987,15 @@ function Composer({
         </div>
         <button
           type="button"
+          className={`composer-icon article-toggle${article ? ' active' : ''}`}
+          onClick={() => setArticle((value) => !value)}
+          aria-label="Режим статьи"
+          title="Режим статьи: форматирование текста"
+        >
+          Aa
+        </button>
+        <button
+          type="button"
           className={`composer-icon emoji-toggle${emojiOpen ? ' active' : ''}`}
           onClick={() => setEmojiOpen(!emojiOpen)}
           aria-label="Эмодзи"
@@ -786,10 +1010,14 @@ function Composer({
           placeholder="Написать сообщение…"
           onChange={(event) => {
             setText(event.target.value);
+            onTyping();
             grow();
           }}
           onKeyDown={(event) => {
-            if (event.key === 'Escape') setEmojiOpen(false);
+            if (event.key === 'Escape') {
+              if (editing || replyTo) onCancelContext();
+              else setEmojiOpen(false);
+            }
             if (event.key === 'Enter' && !event.shiftKey) {
               event.preventDefault();
               submit();
@@ -995,6 +1223,11 @@ function MessageMenu({
   myName,
   onClose,
   onTgLink,
+  onReply,
+  onEdit,
+  onDelete,
+  onForward,
+  onPin,
 }: {
   menu: { x: number; y: number; toward: 'top' | 'bottom' };
   chat: ChatItem;
@@ -1003,6 +1236,11 @@ function MessageMenu({
   myName: string;
   onClose: () => void;
   onTgLink: (target: { tg?: number | null; username?: string | null; url: string }) => void;
+  onReply: (message: MessageItem) => void;
+  onEdit: (message: MessageItem) => void;
+  onDelete: (message: MessageItem) => void;
+  onForward: (message: MessageItem) => void;
+  onPin: (message: MessageItem) => void;
 }) {
   const isGroup = chat.kind === 'group';
   const link = chat.username
@@ -1040,7 +1278,13 @@ function MessageMenu({
       <Item icon="copy" onClick={() => copy(message.text, 'Текст скопирован')}>
         Копировать текст
       </Item>
-      <Item icon="edit" onClick={() => onlyInTelegram('Ответить')}>
+      <Item
+        icon="edit"
+        onClick={() => {
+          onReply(message);
+          onClose();
+        }}
+      >
         Ответить
       </Item>
       {!message.out && message.senderName && (
@@ -1055,13 +1299,43 @@ function MessageMenu({
         </Item>
       )}
       <div className="menu-sep" />
-      <Item icon="edit" danger onClick={() => onlyInTelegram('Редактировать')}>
-        Редактировать
+      <Item
+        icon="share"
+        onClick={() => {
+          onForward(message);
+          onClose();
+        }}
+      >
+        Переслать
       </Item>
-      <Item icon="pin" onClick={() => onlyInTelegram('Закрепить')}>
+      {message.out && (
+        <Item
+          icon="edit"
+          onClick={() => {
+            onEdit(message);
+            onClose();
+          }}
+        >
+          Редактировать
+        </Item>
+      )}
+      <Item
+        icon="pin"
+        onClick={() => {
+          onPin(message);
+          onClose();
+        }}
+      >
         Закрепить
       </Item>
-      <Item icon="trash" danger onClick={() => onlyInTelegram('Удалить')}>
+      <Item
+        icon="trash"
+        danger
+        onClick={() => {
+          onDelete(message);
+          onClose();
+        }}
+      >
         Удалить
       </Item>
       {isGroup && !message.out && (
@@ -1084,13 +1358,14 @@ function ChatInfoSheet({
   info,
   onClose,
   onTgLink,
+  onStory,
 }: {
   chat: ChatItem;
   info: PeerInfo | null;
   onClose: () => void;
   onTgLink: (target: { tg?: number | null; username?: string | null; url: string }) => void;
+  onStory: (peerId: string) => void;
 }) {
-  const [storiesOpen, setStoriesOpen] = useState(false);
   const prefs = usePrefs();
   const isUser = chat.kind === 'user';
   const isChannel = chat.kind === 'channel';
@@ -1141,9 +1416,15 @@ function ChatInfoSheet({
               </span>
             )}
             {prefs.showStories && isUser && (
-              <button className="story-preview" onClick={() => setStoriesOpen(true)}>
+              <button
+                className="story-preview"
+                onClick={() => {
+                  onClose();
+                  onStory(chat.id);
+                }}
+              >
                 <span className="story-ring" />
-                История
+                Смотреть истории
               </button>
             )}
           </div>
@@ -1251,29 +1532,59 @@ function ChatInfoSheet({
           </div>
         </div>
       </aside>
+    </div>,
+    document.body,
+  );
+}
 
-      {storiesOpen && (
-        <div className="story-modal" onClick={() => setStoriesOpen(false)}>
-          <div className="story-card">
-            <div className="story-bars">
-              <span className="done" />
-              <span />
-              <span />
-            </div>
-            <div className="story-body">
-              <Avatar peerId={chat.id} title={chat.title} size={40} premium={chat.premium} />
-              <div>
+function ForwardSheet({
+  chats,
+  onClose,
+  onForward,
+}: {
+  chats: ChatItem[];
+  onClose: () => void;
+  onForward: (targetId: string) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const needle = query.trim().toLowerCase();
+  const list = chats
+    .filter((chat) => !needle || chat.title.toLowerCase().includes(needle))
+    .slice(0, 60);
+
+  return createPortal(
+    <div className="sheet-backdrop" onClick={onClose}>
+      <aside className="sheet forward-sheet" onClick={(event) => event.stopPropagation()}>
+        <header className="sheet-head">
+          <button className="round-btn ghost" onClick={onClose} aria-label="Закрыть">
+            <Icon name="close" size={16} />
+          </button>
+          <b>Переслать сообщение</b>
+          <span className="sheet-spacer" />
+        </header>
+        <label className="search-field forward-search">
+          <input
+            autoFocus
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Куда переслать"
+            spellCheck={false}
+          />
+        </label>
+        <div className="sheet-scroll">
+          {list.map((chat) => (
+            <button key={chat.id} className="forward-row" onClick={() => onForward(chat.id)}>
+              <Avatar peerId={chat.id} title={chat.title} size={38} premium={chat.premium} />
+              <span className="forward-row-text">
                 <b>{chat.title}</b>
-                <small>недавно</small>
-              </div>
-            </div>
-            <div className="story-empty">
-              <Icon name="image" size={34} />
-              <p>Истории доступны только в официальном клиенте Telegram.</p>
-            </div>
-          </div>
+                <small>{chat.kind === 'user' ? 'личный чат' : chat.kind === 'group' ? 'группа' : 'канал'}</small>
+              </span>
+              <Icon name="chevronRight" size={14} />
+            </button>
+          ))}
+          {!list.length && <p className="hint">Ничего не найдено</p>}
         </div>
-      )}
+      </aside>
     </div>,
     document.body,
   );

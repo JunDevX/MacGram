@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-pub const APP_BUILD: &str = "NIGHTLY 0.0.7";
+pub const APP_BUILD: &str = "0.0.8";
 pub const REPO_URL: &str = "https://github.com/JunDevX/MacGram";
 pub const REPO_API: &str = "https://api.github.com/repos/JunDevX/MacGram/releases?per_page=10";
 pub const DEFAULT_API_ID: i32 = 33030481;
@@ -128,6 +128,56 @@ pub struct GiftInfo {
     pub limited: bool,
     pub number: Option<i32>,
     pub has_sticker: bool,
+    pub slug: Option<String>,
+    pub model: Option<String>,
+    pub pattern: Option<String>,
+    pub backdrop: Option<String>,
+    pub rarity: Option<String>,
+    pub center_color: Option<i64>,
+    pub edge_color: Option<i64>,
+    pub text_color: Option<i64>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MessageEntityInput {
+    pub kind: String,
+    pub offset: i32,
+    pub length: i32,
+    pub url: Option<String>,
+    pub language: Option<String>,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct MessageEntityInfo {
+    pub kind: String,
+    pub offset: i32,
+    pub length: i32,
+    pub url: Option<String>,
+    pub language: Option<String>,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct StoryPeer {
+    pub peer_id: String,
+    pub title: String,
+    pub count: i32,
+    pub unread: bool,
+    pub out: bool,
+    pub premium: bool,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct StoryEntry {
+    pub id: i32,
+    pub date: i64,
+    pub expire: i64,
+    pub caption: String,
+    pub kind: String,
+    pub out: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -153,6 +203,7 @@ pub struct MessageItem {
     pub buttons: Vec<Vec<BotButton>>,
     pub keyboard: Option<Vec<Vec<BotButton>>>,
     pub gift: Option<GiftInfo>,
+    pub entities: Vec<MessageEntityInfo>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
