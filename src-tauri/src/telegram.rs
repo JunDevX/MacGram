@@ -2384,6 +2384,7 @@ pub async fn stories_feed(
                 tl::enums::StoryItem::Item(story) if story.expire_date as i64 > now => Some(story),
                 _ => None,
             })
+            .map(|story| story.as_ref())
             .collect();
         if stories.is_empty() {
             continue;
