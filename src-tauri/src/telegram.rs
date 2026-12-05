@@ -2373,7 +2373,7 @@ pub async fn stories_feed(
     let mut result = Vec::new();
 
     for entry in all.peer_stories {
-        let tl::enums::stories::PeerStories::Stories(entry) = entry else {
+        let tl::enums::PeerStories::Stories(entry) = entry else {
             continue;
         };
         let peer_id = raw_peer_bare_id(&entry.peer);
@@ -2431,8 +2431,11 @@ pub async fn stories_list(
     let tl::enums::stories::PeerStories::Stories(value) = response else {
         return Ok(Vec::new());
     };
+    let tl::enums::PeerStories::Stories(stories) = value.stories else {
+        return Ok(Vec::new());
+    };
 
-    let mut entries: Vec<StoryEntry> = value
+    let mut entries: Vec<StoryEntry> = stories
         .stories
         .iter()
         .filter_map(story_entry)
@@ -2460,7 +2463,10 @@ pub async fn story_media(
     let tl::enums::stories::PeerStories::Stories(value) = response else {
         return Ok(None);
     };
-    let Some(story) = value.stories.iter().find_map(|item| match item {
+    let tl::enums::PeerStories::Stories(stories) = value.stories else {
+        return Ok(None);
+    };
+    let Some(story) = stories.stories.iter().find_map(|item| match item {
         tl::enums::StoryItem::Item(story) if story.id == story_id => Some(story),
         _ => None,
     }) else {
