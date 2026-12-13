@@ -111,7 +111,7 @@
     </g>
 
     <!-- Полигон показателей репозитория -->
-    <polygon class="radar-poly" points="135.0,101.4 191.4,119.4 154.2,163.1 135.0,226.0 70.9,189.0 82.4,121.7" fill="url(#radarFill)" stroke="#FF8C24" stroke-width="2.2" filter="url(#glow)"/>
+    <polygon class="radar-poly" points="135.0,100.4 191.4,119.4 154.2,163.1 135.0,226.0 70.9,189.0 82.4,121.7" fill="url(#radarFill)" stroke="#FF8C24" stroke-width="2.2" filter="url(#glow)"/>
 
     <!-- Подписи осей радара -->
     <text x="135" y="59" text-anchor="middle" class="radar-label">STARS</text>
@@ -143,7 +143,7 @@
       <polygon points="10,0 148,0 142,36 4,36" fill="#231911" stroke="#DE6B1C" stroke-width="1.5"/>
       <polygon points="10,0 24,0 18,36 4,36" fill="url(#csOrange)"/>
       <line x1="28" y1="4" x2="23" y2="32" stroke="#DE6B1C" stroke-width="1.5"/>
-      <text x="86" y="24" text-anchor="middle" class="font-mono" font-size="17" fill="#FF9E3D" letter-spacing="0.5">13 485</text>
+      <text x="86" y="24" text-anchor="middle" class="font-mono" font-size="17" fill="#FF9E3D" letter-spacing="0.5">13 600</text>
       <text x="76" y="51" text-anchor="middle" class="font-mono" font-size="10" fill="#7D8796" letter-spacing="1">CS2 REPO RATING</text>
     </g>
   </g>
@@ -171,7 +171,7 @@
     <!-- Карточка 1: STARS -->
     <rect x="296" y="162" width="192" height="48" rx="6" fill="#151A22" stroke="#262E3B" stroke-width="1"/>
     <rect x="296" y="162" width="4" height="48" rx="2" fill="#DE6B1C"/>
-    <text x="312" y="183" class="font-mono" font-size="17" fill="#FFFFFF">9</text>
+    <text x="312" y="183" class="font-mono" font-size="17" fill="#FFFFFF">10</text>
     <text x="312" y="200" class="font-mono" font-size="10.5" fill="#8E98A8">★ STARS // COMMENDATIONS</text>
 
     <!-- Карточка 2: FORKS -->
